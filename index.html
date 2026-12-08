@@ -253,79 +253,28 @@ let voices=[],pend=null;const KEEP=[];
 const lv=()=>{try{voices=SY.getVoices()||[]}catch(e){voices=[]}};
 const hasL=l=>voices.some(v=>v.lang&&v.lang.toLowerCase().replace('_','-').startsWith(l));
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function pickV(l){const m=voices.filter(v=>v.lang&&v.lang.toLowerCase().replace('_','-').startsWith(l));
+let SPOK=0,SERR='';
+const vLang=v=>String(v.lang||'').toLowerCase().replace(/_/g,'-');
+function pickV(l){const m=voices.filter(v=>vLang(v).startsWith(l));
   let want='';try{want=localStorage.getItem('fritz_v'+l)||''}catch(e){}
   if(want){if(want==='auto')return null;const w=m.find(v=>v.voiceURI===want||v.name===want);if(w)return w}
-  if(IOS){ // iOS ukazuje i nestažené „Enhanced/Premium“ hlasy, které mlčí: bereme jen základní, jinak necháme vybrat systém
-    return m.find(v=>v.localService!==false&&!/enhanced|premium|vylepšen|siri|eloquence|novelty/i.test(v.name+' '+v.voiceURI)&&/^(anna|petra|zuzana|helena|markus|yannick)/i.test(v.name))||null}
-  return m.find(v=>/google|natural|online/i.test(v.name))||m.find(v=>v.localService)||m[0]||null}
+  return m.find(v=>/google|natural|premium|enhanced|online/i.test(v.name))||m.find(v=>v.localService)||m[0]||null}
 if(SY){lv();try{SY.addEventListener('voiceschanged',()=>{lv();if(pend){const p=pend;pend=null;p()}voiceWarn()})}catch(e){SY.onvoiceschanged=()=>{lv();voiceWarn()}}}
 let CZ=true;try{CZ=localStorage.getItem('fritzCZ')!=='0'}catch(e){}
 /* talk([[text,'de'],[text,'cs'],...]) – spolehlivě mluví postupně; české části jen když je čeština zapnutá */
-let TQ=0,SPOK=0,MUTEN=0,LAST=null,SERR='';
 function talk(parts){
   if(!SY)return;
   const list=parts.filter(([t,l])=>t&&(l!=='cs'||CZ));if(!list.length)return;
-  LAST=list;const gen=++TQ;let retried=false,afterCancel=false;
-  const speakAll=()=>{if(gen!==TQ)return;let started=false;
-    try{SY.resume()}catch(e){}
-    if(afterCancel){try{const pr=new SpeechSynthesisUtterance(' ');pr.volume=0;pr.rate=2;pr.lang='de-DE';KEEP.push(pr);pr.onend=pr.onerror=()=>{const k=KEEP.indexOf(pr);if(k>=0)KEEP.splice(k,1)};SY.speak(pr)}catch(e){}}  // „návnada“: po cancel() Android první řeč zahodí
-    for(const [t,l] of list){const u=new SpeechSynthesisUtterance(String(t).replace(/…/g,' ').trim());u.lang=l==='cs'?'cs-CZ':'de-DE';u.rate=l==='cs'?.95:.82;u.pitch=1.1;u.volume=1;
-      const v=pickV(l);if(v)u.voice=v;KEEP.push(u);
-      u.onstart=()=>{started=true;SPOK=Date.now();MUTEN=0;muteHide()};
-      u.onend=()=>{const k=KEEP.indexOf(u);if(k>=0)KEEP.splice(k,1)};
-      u.onerror=e=>{const k=KEEP.indexOf(u);if(k>=0)KEEP.splice(k,1);SERR=(e&&e.error)||'chyba';if(e&&e.error==='not-allowed')muteShow()};
-      try{SY.speak(u)}catch(e){}}
-    // Android Chrome občas řeč po cancel() tiše zahodí: když do 1,5 s nezačne, zkusíme to jednou znovu
-    setTimeout(()=>{if(gen!==TQ||started||SY.speaking)return;
-      if(!retried){retried=true;afterCancel=true;try{SY.cancel()}catch(e){}setTimeout(speakAll,300)}else{MUTEN++;if(MUTEN>=2)muteShow()}},1500)};
-  const waitIdle=(fn,t0=Date.now())=>{if((!SY.speaking&&!SY.pending)||Date.now()-t0>600)setTimeout(fn,120);else setTimeout(()=>waitIdle(fn,t0),50)};
-  const run=()=>{try{if(!SPOK&&IOS){speakAll();return}  // iOS: dokud nezazněla první řeč, mluvíme hned v rámci ťuknutí
-    if(SY.speaking||SY.pending){SY.cancel();afterCancel=true;waitIdle(speakAll)}else speakAll()}catch(e){}};
+  const run=()=>{
+    const go=()=>{try{SY.resume()}catch(e){}
+      for(const [t,l] of list){const u=new SpeechSynthesisUtterance(String(t).replace(/…/g,' ').trim());u.lang=l==='cs'?'cs-CZ':'de-DE';u.rate=l==='cs'?.95:.82;u.pitch=1.1;u.volume=1;
+        const v=pickV(l);if(v)u.voice=v;KEEP.push(u);u.onstart=()=>{SPOK=Date.now()};u.onend=()=>{const k=KEEP.indexOf(u);if(k>=0)KEEP.splice(k,1)};u.onerror=e=>{SERR=(e&&e.error)||'chyba';const k=KEEP.indexOf(u);if(k>=0)KEEP.splice(k,1)};SY.speak(u)}};
+    try{if(SY.speaking||SY.pending){SY.cancel();setTimeout(go,80)}else go()}catch(e){}
+  };
   if(!voices.length)lv();
-  if(!voices.length){pend=run;setTimeout(()=>{if(pend===run){pend=null;run()}},700);return}
+  if(!voices.length){pend=run;setTimeout(()=>{if(pend===run){pend=null;run()}},600);return}
   run();
 }
-/* mobil: ťuknutí odemkne zvuk (iOS vyžaduje speak() přímo v ťuknutí). Zkoušíme, dokud řeč opravdu nezačne. */
-let unlockN=0;
-function unlockAudio(){if(!SY||SPOK||unlockN>=4)return;unlockN++;
-  try{SY.cancel();SY.resume();const l=LAST&&LAST.length?LAST:[['Hallo!','de']];
-    for(const [t,lg] of l){const u=new SpeechSynthesisUtterance(String(t));u.lang=lg==='cs'?'cs-CZ':'de-DE';u.rate=lg==='cs'?.95:.82;const v=pickV(lg);if(v)u.voice=v;
-      u.onstart=()=>{SPOK=Date.now();MUTEN=0;muteHide()};u.onerror=e=>{SERR=(e&&e.error)||'chyba'};KEEP.push(u);SY.speak(u)}}catch(e){}}
-['touchend','click'].forEach(ev=>document.addEventListener(ev,e=>{if(SPOK||!SY)return;
-  if(e.target&&e.target.closest&&e.target.closest('button,a,input,select,label')){ // tlačítko samo promluví; jen odemkneme prázdnou řečí
-    if(unlockN<3){unlockN++;try{const u=new SpeechSynthesisUtterance(' ');u.lang='de-DE';SY.speak(u)}catch(x){}}return}
-  unlockAudio()},{capture:true}));
-function muteShow(){if(!SY)return;let b=document.getElementById('muteB');
-  if(!b){b=document.createElement('button');b.id='muteB';b.className='muteB';b.innerHTML='🔇 Neslyšíš mě? Ťukni sem';document.body.appendChild(b);b.onclick=()=>{muteHide();soundTest()};return void(b.hidden=false);
-    b.onclick=()=>{try{SY.cancel()}catch(e){}const u=new SpeechSynthesisUtterance(CZ?'Ahoj, už mě slyšíš?':'Hallo!');u.lang=CZ?'cs-CZ':'de-DE';const v=pickV(CZ?'cs':'de');if(v)u.voice=v;u.onstart=()=>{SPOK=Date.now();MUTEN=0;muteHide()};
-      u.onerror=()=>{b.innerHTML='🔇 Zvuk nejde. Zkontroluj hlasitost, tichý režim a hlasy v nastavení telefonu.'};try{SY.speak(u);SY.resume()}catch(e){}
-      setTimeout(()=>{if(Date.now()-SPOK>3000)b.innerHTML='🔇 Pořád nic? Zesil hlasitost, vypni tichý režim, případně stáhni německý a český hlas v nastavení (Převod textu na řeč).'},2500)}}
-  b.hidden=false}
-function soundTest(){
-  stopGame();cur=null;lv();
-  const vs=l=>voices.filter(v=>v.lang&&v.lang.toLowerCase().replace('_','-').startsWith(l));
-  const cur2=l=>{try{return localStorage.getItem('fritz_v'+l)||''}catch(e){return ''}};
-  const sel=l=>`<select class="nm" id="vs${l}" style="width:100%;font-size:17px"><option value="">Doporučený${IOS?' (pro iPhone)':''}</option><option value="auto" ${cur2(l)==='auto'?'selected':''}>Výchozí hlas systému</option>${vs(l).map(v=>`<option value="${esc(v.voiceURI||v.name)}" ${cur2(l)===(v.voiceURI||v.name)?'selected':''}>${esc(v.name)}${v.localService===false?' (online)':''}</option>`).join('')}</select>`;
-  const pv=l=>{const v=pickV(l);return v?esc(v.name):'výchozí systému'};
-  app.innerHTML=`<h2 class="t">🔊 Test zvuku</h2>
-  <div class="sec"><div class="row" style="justify-content:flex-start"><button class="big go" id="tde">🇩🇪 Zkusit němčinu</button><button class="big go" id="tcs">🇨🇿 Zkusit češtinu</button></div><p class="cz" id="tst" role="status"></p></div>
-  <div class="sec"><h3>Hlasy v tomto zařízení</h3><p class="cz">Německé hlasy: ${vs('de').length} · české hlasy: ${vs('cs').length} · všech hlasů: ${voices.length}</p>
-  <p><label class="cz" for="vsde">Německý hlas (teď: ${pv('de')})</label><br>${sel('de')}</p><p><label class="cz" for="vscs">Český hlas (teď: ${pv('cs')})</label><br>${sel('cs')}</p>
-  <p class="cz" style="font-size:14px">Stav: ${SY?'čtení podporováno':'tento prohlížeč neumí číst nahlas'} · ${IOS?'iPhone/iPad':'jiné zařízení'} · zvuk ${SPOK?'už fungoval':'zatím nezazněl'}${SERR?' · poslední chyba: '+esc(SERR):''}</p></div>
-  <div class="sec"><h3>Když je ticho${IOS?' (iPhone)':''}</h3><ul class="cz" style="margin:0;padding-left:20px">
-  ${IOS?`<li>Vypněte tichý režim (přepínač / Akční tlačítko na boku) a zesilte hlasitost tlačítky.</li><li>Nastavení → Zpřístupnění → Mluvený obsah → Hlasy: stáhněte <b>Němčina</b> (např. Anna) a <b>Čeština</b> (Zuzana).</li><li>Když vybraný hlas mlčí, zvolte výše „Výchozí hlas systému“ nebo jiný hlas.</li><li>Aplikaci otevírejte v Safari (ne v náhledu jiné aplikace) a po otevření na obrazovku jednou ťukněte.</li>`
-  :`<li>Zesilte hlasitost médií a vypněte tichý režim.</li><li>Android: Nastavení → Převod textu na řeč → Google → nainstalujte němčinu a češtinu.</li><li>Když vybraný hlas mlčí, zvolte výše jiný.</li>`}</ul></div>
-  <div class="row" style="justify-content:flex-start"><button class="big" id="tbk">🏠 Domů</button></div>`;
-  const st=app.querySelector('#tst');
-  const test=(l,t)=>{try{SY.cancel();SY.resume()}catch(e){}const u=new SpeechSynthesisUtterance(t);u.lang=l==='cs'?'cs-CZ':'de-DE';const v=pickV(l);if(v)u.voice=v;let ok=false;
-    u.onstart=()=>{ok=true;SPOK=Date.now();MUTEN=0;st.textContent='✅ Mluvím… ('+(v?v.name:'výchozí hlas')+')'};u.onerror=e=>{SERR=(e&&e.error)||'chyba';st.textContent='❌ Chyba: '+SERR};
-    KEEP.push(u);try{SY.speak(u)}catch(e){st.textContent='❌ '+e.message}st.textContent='⏳ Zkouším…';setTimeout(()=>{if(!ok)st.textContent='🔇 Nic nezaznělo. Zkontrolujte tichý režim a hlasitost, nebo vyberte jiný hlas.'},2500)};
-  app.querySelector('#tde').onclick=()=>test('de','Hallo! Ich bin Fritz, der Fuchs.');app.querySelector('#tcs').onclick=()=>test('cs','Ahoj, já jsem lišák Fritz.');
-  ['de','cs'].forEach(l=>app.querySelector('#vs'+l).onchange=e=>{try{e.target.value?localStorage.setItem('fritz_v'+l,e.target.value):localStorage.removeItem('fritz_v'+l)}catch(x){}soundTest()});
-  app.querySelector('#tbk').onclick=home;
-}
-function muteHide(){const b=document.getElementById('muteB');if(b)b.hidden=true}
 setInterval(()=>{try{if(SY&&SY.speaking&&SY.paused)SY.resume()}catch(e){}},2000);
 let vwDone=false;
 function voiceWarn(){
@@ -339,6 +288,30 @@ function voiceWarn(){
 }
 setTimeout(()=>{lv();voiceWarn()},2500);
 const say=(t)=>talk([[t,'de']]);
+function soundTest(){
+  stopGame();cur=null;lv();
+  const L={de:['🇩🇪 Němčina','Hallo! Ich bin Fritz, der Fuchs.','de-DE'],cs:['🇨🇿 Čeština','Ahoj, já jsem lišák Fritz.','cs-CZ']};
+  const vs=l=>voices.filter(v=>vLang(v).startsWith(l));
+  const cur2=l=>{try{return localStorage.getItem('fritz_v'+l)||''}catch(e){return ''}};
+  const card=l=>{const v=pickV(l),n=vs(l).length;return `<div class="sec"><h3>${L[l][0]}</h3>
+    <p class="cz" style="margin:0 0 8px">Nalezený hlas: <b>${v?esc(v.name):(n?'výchozí systému':'❌ žádný')}</b>${v?' · jazyk '+esc(v.lang)+(v.localService===false?' · online':' · v zařízení'):''} · hlasů pro tento jazyk: ${n}</p>
+    <p><select class="nm" id="vs${l}" style="width:100%;font-size:17px" aria-label="Hlas ${L[l][0]}"><option value="">Automaticky (doporučeno)</option><option value="auto" ${cur2(l)==='auto'?'selected':''}>Výchozí hlas systému</option>${vs(l).map(x=>`<option value="${esc(x.voiceURI||x.name)}" ${cur2(l)===(x.voiceURI||x.name)?'selected':''}>${esc(x.name)} (${esc(x.lang)})</option>`).join('')}</select></p>
+    <button class="big go" id="t${l}">▶ Zkusit ${l==='de'?'němčinu':'češtinu'}</button><p class="cz" id="st${l}" role="status" style="min-height:1.4em"></p>
+    ${n?'':`<p class="cz">${l==='de'?'Německý':'Český'} hlas v zařízení chybí. ${IOS?'Stáhněte ho v Nastavení → Zpřístupnění → Mluvený obsah → Hlasy.':'Stáhněte ho v nastavení Převodu textu na řeč.'}</p>`}</div>`};
+  app.innerHTML=`<h2 class="t">🔊 Test zvuku</h2>${card('de')}${card('cs')}
+  <div class="sec"><h3>Když je ticho</h3><ul class="cz" style="margin:0;padding-left:20px">${IOS?`<li>Vypněte tichý režim a zesilte hlasitost.</li><li>Nastavení → Zpřístupnění → Mluvený obsah → Hlasy: stáhněte Němčinu a Češtinu.</li><li>Když vybraný hlas mlčí, zvolte výše jiný.</li>`:`<li>Zesilte hlasitost médií.</li><li>Android: Nastavení → Převod textu na řeč → nainstalujte němčinu a češtinu.</li><li>Když vybraný hlas mlčí, zvolte výše jiný.</li>`}</ul>
+  <p class="cz" style="font-size:14px">${SY?'Čtení podporováno':'Tento prohlížeč neumí číst nahlas'} · všech hlasů: ${voices.length}${SERR?' · poslední chyba: '+esc(SERR):''}</p></div>
+  <div class="row" style="justify-content:flex-start"><button class="big" id="tbk">🏠 Domů</button></div>`;
+  ['de','cs'].forEach(l=>{const st=app.querySelector('#st'+l);
+    app.querySelector('#t'+l).onclick=()=>{if(!SY){st.textContent='❌ Prohlížeč neumí číst nahlas.';return}
+      try{SY.cancel()}catch(e){}const u=new SpeechSynthesisUtterance(L[l][1]);u.lang=L[l][2];u.rate=l==='cs'?.95:.82;const v=pickV(l);if(v)u.voice=v;let ok=false;
+      u.onstart=()=>{ok=true;SPOK=Date.now();st.textContent='✅ Mluvím ('+(v?v.name:'výchozí hlas')+')'};u.onerror=e=>{SERR=(e&&e.error)||'chyba';st.textContent='❌ Chyba: '+SERR};
+      KEEP.push(u);st.textContent='⏳ Zkouším…';try{SY.speak(u)}catch(e){st.textContent='❌ '+e.message}
+      setTimeout(()=>{if(!ok)st.textContent='🔇 Nic nezaznělo. Zkontrolujte tichý režim a hlasitost, nebo vyberte jiný hlas.'},3000)};
+    app.querySelector('#vs'+l).onchange=e=>{try{e.target.value?localStorage.setItem('fritz_v'+l,e.target.value):localStorage.removeItem('fritz_v'+l)}catch(x){}soundTest()}});
+  app.querySelector('#tbk').onclick=home;
+}
+
 const CZP=['Výborně!','Skvělé!','Paráda!','Moc dobře!','Super!','Jsi šikula!'];
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const praise=()=>talk([[rnd(PRAISE),'de'],[rnd(CZP),'cs']]);

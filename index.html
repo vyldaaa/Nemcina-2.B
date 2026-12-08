@@ -207,6 +207,7 @@ button:active:not(:disabled){transform:translateY(3px)}
 .gn{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin:10px 0}.gc{background:var(--bg);border-radius:18px;padding:10px 4px;display:grid;place-items:center;gap:2px}.gc span{font-size:52px;line-height:1.1}.gc small{font-size:15px;font-weight:600}.gc.q2{border:3px dashed var(--sky)}
 .avg .lk{opacity:.55;display:grid;place-items:center;font-size:28px}.avg .lk small{font-size:11px}
 @media(max-width:700px){.hole{min-height:84px}.gc span{font-size:40px}}
+.muteB{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;background:var(--tom);color:#fff;font-weight:700;border-radius:999px;padding:0 22px;min-height:56px;max-width:94vw;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:17px}
 </style>
 </head>
 <body>
@@ -254,19 +255,40 @@ function pickV(l){const m=voices.filter(v=>v.lang&&v.lang.toLowerCase().replace(
 if(SY){lv();try{SY.addEventListener('voiceschanged',()=>{lv();if(pend){const p=pend;pend=null;p()}voiceWarn()})}catch(e){SY.onvoiceschanged=()=>{lv();voiceWarn()}}}
 let CZ=true;try{CZ=localStorage.getItem('fritzCZ')!=='0'}catch(e){}
 /* talk([[text,'de'],[text,'cs'],...]) – spolehlivě mluví postupně; české části jen když je čeština zapnutá */
+let TQ=0,SPOK=0,MUTEN=0;
 function talk(parts){
   if(!SY)return;
   const list=parts.filter(([t,l])=>t&&(l!=='cs'||CZ));if(!list.length)return;
-  const run=()=>{
-    const go=()=>{try{SY.resume()}catch(e){}
-      for(const [t,l] of list){const u=new SpeechSynthesisUtterance(String(t).replace(/…/g,' ').trim());u.lang=l==='cs'?'cs-CZ':'de-DE';u.rate=l==='cs'?.95:.82;u.pitch=1.1;u.volume=1;
-        const v=pickV(l);if(v)u.voice=v;KEEP.push(u);u.onend=u.onerror=()=>{const k=KEEP.indexOf(u);if(k>=0)KEEP.splice(k,1)};SY.speak(u)}};
-    try{if(SY.speaking||SY.pending){SY.cancel();setTimeout(go,80)}else go()}catch(e){}
-  };
+  const gen=++TQ;let retried=false,afterCancel=false;
+  const speakAll=()=>{if(gen!==TQ)return;let started=false;
+    try{SY.resume()}catch(e){}
+    if(afterCancel){try{const pr=new SpeechSynthesisUtterance(' ');pr.volume=0;pr.rate=2;pr.lang='de-DE';KEEP.push(pr);pr.onend=pr.onerror=()=>{const k=KEEP.indexOf(pr);if(k>=0)KEEP.splice(k,1)};SY.speak(pr)}catch(e){}}  // „návnada“: po cancel() Android první řeč zahodí
+    for(const [t,l] of list){const u=new SpeechSynthesisUtterance(String(t).replace(/…/g,' ').trim());u.lang=l==='cs'?'cs-CZ':'de-DE';u.rate=l==='cs'?.95:.82;u.pitch=1.1;u.volume=1;
+      const v=pickV(l);if(v)u.voice=v;KEEP.push(u);
+      u.onstart=()=>{started=true;SPOK=Date.now();MUTEN=0;muteHide()};
+      u.onend=()=>{const k=KEEP.indexOf(u);if(k>=0)KEEP.splice(k,1)};
+      u.onerror=e=>{const k=KEEP.indexOf(u);if(k>=0)KEEP.splice(k,1);if(e&&e.error==='not-allowed')muteShow()};
+      try{SY.speak(u)}catch(e){}}
+    // Android Chrome občas řeč po cancel() tiše zahodí: když do 1,5 s nezačne, zkusíme to jednou znovu
+    setTimeout(()=>{if(gen!==TQ||started||SY.speaking)return;
+      if(!retried){retried=true;afterCancel=true;try{SY.cancel()}catch(e){}setTimeout(speakAll,300)}else{MUTEN++;if(MUTEN>=2)muteShow()}},1500)};
+  const waitIdle=(fn,t0=Date.now())=>{if((!SY.speaking&&!SY.pending)||Date.now()-t0>600)setTimeout(fn,120);else setTimeout(()=>waitIdle(fn,t0),50)};
+  const run=()=>{try{if(SY.speaking||SY.pending){SY.cancel();afterCancel=true;waitIdle(speakAll)}else speakAll()}catch(e){}};
   if(!voices.length)lv();
-  if(!voices.length){pend=run;setTimeout(()=>{if(pend===run){pend=null;run()}},600);return}
+  if(!voices.length){pend=run;setTimeout(()=>{if(pend===run){pend=null;run()}},700);return}
   run();
 }
+/* mobil: první ťuknutí odemkne zvuk (iOS/Android to vyžadují) */
+let unlocked=false;
+function unlockAudio(){if(unlocked||!SY)return;unlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='de-DE';SY.speak(u);SY.resume()}catch(e){}}
+['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{once:true,capture:true}));
+function muteShow(){if(!SY)return;let b=document.getElementById('muteB');
+  if(!b){b=document.createElement('button');b.id='muteB';b.className='muteB';b.innerHTML='🔇 Neslyšíš mě? Ťukni a zapni zvuk';document.body.appendChild(b);
+    b.onclick=()=>{try{SY.cancel()}catch(e){}const u=new SpeechSynthesisUtterance(CZ?'Ahoj, už mě slyšíš?':'Hallo!');u.lang=CZ?'cs-CZ':'de-DE';const v=pickV(CZ?'cs':'de');if(v)u.voice=v;u.onstart=()=>{SPOK=Date.now();MUTEN=0;muteHide()};
+      u.onerror=()=>{b.innerHTML='🔇 Zvuk nejde. Zkontroluj hlasitost, tichý režim a hlasy v nastavení telefonu.'};try{SY.speak(u);SY.resume()}catch(e){}
+      setTimeout(()=>{if(Date.now()-SPOK>3000)b.innerHTML='🔇 Pořád nic? Zesil hlasitost, vypni tichý režim, případně stáhni německý a český hlas v nastavení (Převod textu na řeč).'},2500)}}
+  b.hidden=false}
+function muteHide(){const b=document.getElementById('muteB');if(b)b.hidden=true}
 setInterval(()=>{try{if(SY&&SY.speaking&&SY.paused)SY.resume()}catch(e){}},2000);
 let vwDone=false;
 function voiceWarn(){

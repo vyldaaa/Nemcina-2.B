@@ -1055,22 +1055,22 @@ function account(){
   if(ON.err&&!ON.sb){app.innerHTML=`<h2 class="t">👤 Účet</h2><div class="sec"><p>${esc(ON.err)}</p><p class="cz">Bez přihlášení můžeš hrát dál, pokrok se ukládá v tomto zařízení.</p></div>`;return}
   if(!ON.user)return authForm('login');
   if(!ON.prof)return profForm();
-  app.innerHTML=`<h2 class="t">🧒 Ahoj, ${esc(ON.prof.nick)}!</h2><p class="cz" style="margin:6px 0 14px">Třída: <b>${esc(ON.prof.class_code)}</b> · přihlášený rodič: ${esc(ON.user.email||'')}</p>
+  app.innerHTML=`<h2 class="t">🧒 Ahoj, ${esc(ON.prof.nick)}!</h2><p class="cz" style="margin:6px 0 14px">Třída: <b>${isAll(ON.prof.class_code)?'bez kódu (společný žebříček)':esc(ON.prof.class_code)}</b> · přihlášený rodič: ${esc(ON.user.email||'')}</p>
   <div class="sec"><h3>👨‍👧‍👦 Hráči na tomto účtu</h3><p class="cz" style="margin:0 0 10px">Každý hráč má vlastní hvězdy, pokrok a místo v žebříčku. Ťukni na jméno a přepni.</p>
   <div class="row" id="pls" style="justify-content:flex-start;gap:8px">${ON.players.map(x=>`<button class="mode ${x.id===ON.prof.id?'on':''}" data-p="${esc(x.id)}">🧒 ${esc(x.nick)}</button>`).join('')}${ON.players.length<6?'<button class="mode" id="addp">➕ Přidat hráče</button>':''}</div>
-  <form id="apf" hidden style="margin-top:12px"><div class="setup"><div><label class="cz" for="an">Přezdívka (ne celé jméno)</label><br><input class="nm" id="an" maxlength="16"></div><div><label class="cz" for="ac">Kód třídy</label><br><input class="nm" id="ac" maxlength="30" value="${esc(ON.prof.class_code)}"></div><button class="big go" type="submit">Přidat</button></div><p class="cz" id="amsg"></p></form></div>
+  <form id="apf" hidden style="margin-top:12px"><div class="setup"><div><label class="cz" for="an">Přezdívka (ne celé jméno)</label><br><input class="nm" id="an" maxlength="16"></div><div><label class="cz" for="ac">Kód třídy (nepovinné)</label><br><input class="nm" id="ac" maxlength="30" value="${esc(clsVal(ON.prof.class_code))}"></div><button class="big go" type="submit">Přidat</button></div><p class="cz" id="amsg"></p></form></div>
   <div class="feat"><button class="fb" id="cb"><span class="em">🏫</span><b>Žebříček třídy</b><small>Soutěž se spolužáky</small></button><button class="fb r" id="hr2" style="background:var(--das);box-shadow:0 6px 0 #146b39"><span class="em">🎮</span><b>Herna</b><small>Sbírej body</small></button><button class="fb" id="pg2" style="background:var(--sun);color:#1d2440;box-shadow:0 6px 0 #c99b10"><span class="em">📈</span><b>Můj pokrok</b><small>Ukládá se i online</small></button></div>
-  <div class="sec"><h3>Nastavení hráče ${esc(ON.prof.nick)}</h3><div class="setup"><div><label class="cz" for="nn">Přezdívka (ne celé jméno)</label><br><input class="nm" id="nn" maxlength="16" value="${esc(ON.prof.nick)}"></div><div><label class="cz" for="cc">Kód třídy</label><br><input class="nm" id="cc" maxlength="30" value="${esc(ON.prof.class_code)}"></div><button class="big go" id="sv">Uložit</button></div><p class="cz" id="msg"></p>
+  <div class="sec"><h3>Nastavení hráče ${esc(ON.prof.nick)}</h3><div class="setup"><div><label class="cz" for="nn">Přezdívka (ne celé jméno)</label><br><input class="nm" id="nn" maxlength="16" value="${esc(ON.prof.nick)}"></div><div><label class="cz" for="cc">Kód třídy (nepovinné)</label><br><input class="nm" id="cc" maxlength="30" value="${esc(clsVal(ON.prof.class_code))}"></div><button class="big go" id="sv">Uložit</button></div><p class="cz" id="msg"></p>
   <div class="row" style="justify-content:flex-start"><button class="big" id="lo">🚪 Odhlásit</button>${ON.players.length>1?'<button class="big" id="delp">🗑 Smazat jen tohoto hráče</button>':''}<button class="big" id="del">🗑 Smazat účet a všechna data</button></div>
   <p class="cz" style="font-size:15px">Ukládáme jen přezdívku, kód třídy, body a pokrok. Spolužáci vidí jen přezdívku a body. E-mail rodiče nikdo jiný nevidí.</p></div>`;
   app.querySelector('#cb').onclick=classBoard;app.querySelector('#hr2').onclick=herna;app.querySelector('#pg2').onclick=progress;
   const msg=app.querySelector('#msg');
-  app.querySelector('#sv').onclick=async()=>{const nick=cleanNick(app.querySelector('#nn').value),cls=cleanCls(app.querySelector('#cc').value);if(!nick||!cls){msg.textContent='Přezdívka 2–16 znaků, kód třídy 3–30 znaků.';return}
+  app.querySelector('#sv').onclick=async()=>{const nick=cleanNick(app.querySelector('#nn').value),cls=cleanCls(app.querySelector('#cc').value);if(!nick||!cls){msg.textContent='Přezdívka 2–16 znaků. Kód třídy 3–30 znaků, nebo prázdný.';return}
     try{const {error}=await ON.sb.from('players').update({nick,class_code:cls}).eq('id',ON.prof.id);if(error)throw error;ON.prof.nick=nick;ON.prof.class_code=cls;const pl=ON.players.find(x=>x.id===ON.prof.id);if(pl){pl.nick=nick;pl.class_code=cls}S.name=nick;saveLocal();acctBtn();account()}catch(e){msg.textContent=czErr(e)}};
   app.querySelectorAll('#pls [data-p]').forEach(b=>b.onclick=async()=>{await switchPlayer(b.dataset.p);account()});
   const apf=app.querySelector('#apf'),addp=app.querySelector('#addp');if(addp)addp.onclick=()=>{apf.hidden=false;app.querySelector('#an').focus()};
   apf.onsubmit=async ev=>{ev.preventDefault();const am=app.querySelector('#amsg');const nick=cleanNick(app.querySelector('#an').value),cls=cleanCls(app.querySelector('#ac').value);
-    if(!nick||!cls){am.textContent='Přezdívka 2–16 znaků, kód třídy 3–30 znaků.';return}
+    if(!nick||!cls){am.textContent='Přezdívka 2–16 znaků. Kód třídy 3–30 znaků, nebo prázdný.';return}
     try{await syncNow();try{localStorage.setItem('fritz_p_'+ON.prof.id,JSON.stringify(S))}catch(e){}
       const {data,error}=await ON.sb.from('players').insert({owner:ON.user.id,nick,class_code:cls,consent_at:new Date().toISOString()}).select('id,nick,class_code').single();if(error)throw error;
       ON.players.push(data);S=freshS();S.owner=null;await loadPlayer(data,false);confetti(20);talk([['Nový hráč '+nick+' je připravený.','cs']]);account()}catch(e){am.textContent=czErr(e)}};
@@ -1083,14 +1083,17 @@ function account(){
   talk([['Ahoj '+ON.prof.nick+'! Podívej se na žebříček třídy, nebo si zahraj.','cs']]);
 }
 const cleanNick=v=>{v=String(v||'').replace(/[<>]/g,'').trim().slice(0,16);return v.length>=2?v:''};
-const cleanCls=v=>{v=String(v||'').replace(/[<>]/g,'').trim().slice(0,30);return v.length>=3?v:''};
+const ALLCLS='VSICHNI';   // bez kódu třídy = společný žebříček všech hráčů
+const cleanCls=v=>{v=String(v||'').replace(/[<>]/g,'').trim().slice(0,30);return v.length>=3?v:v.length===0?ALLCLS:''};
+const isAll=c=>String(c||'').toUpperCase()===ALLCLS;
+const clsVal=c=>isAll(c)?'':c;
 function authForm(mode){
   const T2={login:['Přihlášení rodiče','Přihlásit'],reg:['Nový účet (zakládá rodič)','Založit účet'],forgot:['Zapomenuté heslo','Poslat kód']}[mode];
   app.innerHTML=`<h2 class="t">👤 ${T2[0]}</h2><div class="sec" style="max-width:560px">
   <form id="af" novalidate><p><label class="cz" for="em">E-mail rodiče</label><br><input class="nm" id="em" type="email" autocomplete="email" style="width:100%" required></p>
   ${mode!=='forgot'?`<p><label class="cz" for="pw">Heslo${mode==='reg'?' (aspoň 8 znaků)':''}</label><br><input class="nm" id="pw" type="password" autocomplete="${mode==='reg'?'new-password':'current-password'}" style="width:100%" required></p>`:''}
   ${mode==='reg'?`<p><label class="cz" for="nn">Přezdívka dítěte (ne celé jméno)</label><br><input class="nm" id="nn" maxlength="16" style="width:100%" placeholder="např. Kuba K."><br><small class="cz">Další dítě přidáte po přihlášení v Účtu.</small></p>
-  <p><label class="cz" for="cc">Kód třídy (dostanete od organizátora)</label><br><input class="nm" id="cc" maxlength="30" style="width:100%" placeholder="např. KLADSKA-2B"></p>
+  <p><label class="cz" for="cc">Kód třídy (nepovinné – bez něj hrajete ve společném žebříčku)</label><br><input class="nm" id="cc" maxlength="30" style="width:100%" placeholder="např. KLADSKA-2B"></p>
   <p class="cz" style="font-size:15px"><label><input type="checkbox" id="ok" style="width:22px;height:22px;vertical-align:middle"> Jsem rodič/zákonný zástupce. Souhlasím s uložením e-mailu, přezdívky, kódu třídy, bodů a pokroku dítěte pro účely této aplikace. Spolužáci uvidí jen přezdívku a body. Účet i data můžu kdykoli smazat.</label></p>`:''}
   <div class="row" style="justify-content:flex-start"><button class="big go" type="submit" id="go2">${T2[1]}</button></div></form>
   <p class="cz" id="msg" role="status"></p>
@@ -1104,14 +1107,14 @@ function authForm(mode){
     try{
       if(mode==='login'){if(!pw){throw new Error('Zadejte heslo.')}const {data,error}=await ON.sb.auth.signInWithPassword({email,password:pw});if(error)throw error;ON.user=data.user;await afterLogin(false);talk([['Přihlášeno.','cs']]);account()}
       else if(mode==='reg'){const nick=cleanNick($v('nn')),cls=cleanCls($v('cc'));
-        if(pw.length<8)throw new Error('Heslo musí mít aspoň 8 znaků.');if(!nick)throw new Error('Přezdívka musí mít 2–16 znaků.');if(!cls)throw new Error('Zadejte kód třídy (3–30 znaků).');if(!b('ok').checked)throw new Error('Pro založení účtu je potřeba souhlas rodiče.');
+        if(pw.length<8)throw new Error('Heslo musí mít aspoň 8 znaků.');if(!nick)throw new Error('Přezdívka musí mít 2–16 znaků.');if(!cls)throw new Error('Kód třídy musí mít 3–30 znaků, nebo ho nechte prázdný.');if(!b('ok').checked)throw new Error('Pro založení účtu je potřeba souhlas rodiče.');
         const {data,error}=await ON.sb.auth.signUp({email,password:pw});if(error)throw error;
         if(!data.session){msg.textContent='Účet je založený, ale je potřeba potvrdit e-mail. Správce má v Supabase vypnout „Confirm email“, nebo klikněte na odkaz v e-mailu a pak se přihlaste.';go.disabled=false;return}
         ON.user=data.user;const {error:e2}=await ON.sb.from('players').insert({owner:ON.user.id,nick,class_code:cls,consent_at:new Date().toISOString()});if(e2)throw e2;
         await afterLogin(true);confetti(30);talk([['Účet je hotový. Vítej, '+nick+'!','cs']]);account()}
       else{const {error}=await ON.sb.auth.resetPasswordForEmail(email);if(error)throw error;resetForm(email)}
     }catch(e){msg.textContent=e&&e.message&&/^[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ].*\.$/.test(e.message)&&!/Invalid|already|rate|fetch/i.test(e.message)?e.message:czErr(e);go.disabled=false}};
-  talk([[mode==='reg'?'Účet zakládá rodič. Vyplňte e-mail, heslo, přezdívku a kód třídy.':'Přihlaste se e-mailem a heslem rodiče.','cs']]);
+  talk([[mode==='reg'?'Účet zakládá rodič. Vyplňte e-mail, heslo a přezdívku. Kód třídy je nepovinný.':'Přihlaste se e-mailem a heslem rodiče.','cs']]);
 }
 function resetForm(email){
   app.innerHTML=`<h2 class="t">🔑 Nové heslo</h2><div class="sec" style="max-width:560px"><p class="cz">Na ${esc(email)} jsme poslali e-mail s kódem. Opište ho sem a zvolte nové heslo.</p>
@@ -1124,20 +1127,20 @@ function resetForm(email){
 }
 function profForm(){
   app.innerHTML=`<h2 class="t">🧒 Dokončit profil</h2><div class="sec" style="max-width:560px"><form id="pf"><p><label class="cz" for="nn">Přezdívka dítěte (ne celé jméno)</label><br><input class="nm" id="nn" maxlength="16" style="width:100%"></p>
-  <p><label class="cz" for="cc">Kód třídy</label><br><input class="nm" id="cc" maxlength="30" style="width:100%"></p>
+  <p><label class="cz" for="cc">Kód třídy (nepovinné)</label><br><input class="nm" id="cc" maxlength="30" style="width:100%"></p>
   <p class="cz" style="font-size:15px"><label><input type="checkbox" id="ok" style="width:22px;height:22px;vertical-align:middle"> Jsem rodič a souhlasím s uložením přezdívky, kódu třídy, bodů a pokroku. Spolužáci uvidí jen přezdívku a body.</label></p>
   <div class="row" style="justify-content:flex-start"><button class="big go" type="submit">Uložit</button><button class="big" type="button" id="lo">Odhlásit</button></div></form><p class="cz" id="msg"></p></div>`;
   const msg=app.querySelector('#msg');
   app.querySelector('#lo').onclick=async()=>{try{await ON.sb.auth.signOut()}catch(e){}ON.user=null;acctBtn();home()};
   app.querySelector('#pf').onsubmit=async ev=>{ev.preventDefault();const nick=cleanNick(app.querySelector('#nn').value),cls=cleanCls(app.querySelector('#cc').value);
-    if(!nick||!cls){msg.textContent='Přezdívka 2–16 znaků, kód třídy 3–30 znaků.';return}if(!app.querySelector('#ok').checked){msg.textContent='Je potřeba souhlas rodiče.';return}
+    if(!nick||!cls){msg.textContent='Přezdívka 2–16 znaků. Kód třídy 3–30 znaků, nebo prázdný.';return}if(!app.querySelector('#ok').checked){msg.textContent='Je potřeba souhlas rodiče.';return}
     try{const {error}=await ON.sb.from('players').insert({owner:ON.user.id,nick,class_code:cls,consent_at:new Date().toISOString()});if(error)throw error;await afterLogin(false);account()}catch(e){msg.textContent=czErr(e)}};
 }
 let CB_TAB='week';
 async function classBoard(){
   stopGame();cur=null;
   if(!ON.prof){account();return}
-  app.innerHTML=`<h2 class="t">🏫 Žebříček třídy ${esc(ON.prof.class_code)}</h2><div class="board"><p class="q">Načítám…</p></div>`;
+  app.innerHTML=`<h2 class="t">🏫 ${isAll(ON.prof.class_code)?'Společný žebříček':'Žebříček třídy '+esc(ON.prof.class_code)}</h2><div class="board"><p class="q">Načítám…</p></div>`;
   await syncNow();
   let rows=[];try{const {data,error}=await ON.sb.rpc('class_board',{p_player:ON.prof.id});if(error)throw error;rows=data||[]}catch(e){app.querySelector('.board').innerHTML=`<p>${esc(czErr(e))}</p>`;return}
   const tabs=[['week','⭐ Tento týden'],['stars','🌟 Celkem'],...GAMES.filter(g=>g.id!=='daily').map(g=>[g.id,g.em+' '+g.name])];

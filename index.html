@@ -545,8 +545,8 @@ function endScreen(g,score,line){
 function herna(){
   stopGame();cur=null;talk([['Vítej v herně. Napiš své jméno, vyber třídu a pak hru.','cs']]);
   const names=[...new Set(S.lb.map(e=>e.n))].slice(0,8);const td=today();
-  app.innerHTML=`<h2 class="t">🎮 Herna</h2><p class="cz" style="margin:6px 0 14px">Hraj, sbírej body a překonávej rekordy. Každá hra má svůj žebříček.</p>
-  <div class="sec setup"><div><label for="nm" class="cz">Kdo hraje?</label><br><input class="nm" id="nm" list="nms" maxlength="16" value="${esc(S.name||'')}" placeholder="Tvoje jméno"><datalist id="nms">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+  app.innerHTML=`<h2 class="t">🎮 Herna</h2><p class="cz" style="margin:6px 0 14px">Hraj, sbírej body a překonávej rekordy. Každá hra má svůj žebříček.</p>${playerBar()}
+  <div class="sec setup"${ON.prof?' hidden':''}><div><label for="nm" class="cz">Kdo hraje?</label><br><input class="nm" id="nm" list="nms" maxlength="16" value="${esc(S.name||'')}" placeholder="Tvoje jméno"><datalist id="nms">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
   </div>
   <div class="sec">${scopePicker()}</div>
   <div class="games">${GAMES.map(g=>{const b=bestOf(g.id,S.name);const dd=g.id==='daily'&&S.daily&&S.daily[td];return `<button class="gm ${g.id==='daily'?'dl':''}" data-g="${g.id}"><span class="em">${g.em}</span><b>${g.name}</b><small>${g.desc}</small><span class="gb">${g.id==='daily'?(dd?`✔ dnes splněno (${dd.ok}/10)`:'⭐ dnes ještě nesplněno'):(b?`🏆 tvůj rekord ${b}`:'zatím nehráno')}</span></button>`}).join('')}</div>
@@ -554,7 +554,7 @@ function herna(){
   <div class="sec"><h3>🏅 Odznaky</h3>${badgeHTML()}</div>`;
   app.querySelector('#cbB').onclick=()=>ON.prof?classBoard():account();
   const nm=app.querySelector('#nm');nm.onchange=()=>{S.name=(nm.value||'').trim().slice(0,16);save()};
-  bindScope(()=>{const v=nm.value.trim();if(v)S.name=v.slice(0,16);herna()});
+  bindScope(()=>{const v=nm.value.trim();if(v)S.name=v.slice(0,16);herna()});bindPlayerBar(herna);
   app.querySelectorAll('.gm').forEach(b=>b.onclick=()=>{S.name=(nm.value||'Hráč').trim().slice(0,16)||'Hráč';save();startGame(b.dataset.g)});
 }
 function startGame(g){stopGame();({race:raceStart,balloon:gBalloon,spell:gSpell,tf:gTF,listen:gListen,memt:gMemT,gap:gGap,cross:gCross,daily:gDaily})[g]()}
@@ -963,9 +963,9 @@ function krizovka(){
 }
 
 /* ================= ONLINE: účty rodičů a žebříček třídy (Supabase) ================= */
-const SUPA_DEFAULT={url:'',key:''};   /* doplní se po založení projektu */
+const SUPA_DEFAULT={url:'https://hobrzptuaqmqavlusbsa.supabase.co',key:'sb_publishable_XhO74H3xxiW3QVoLrANwRg_pBWkmp54'};   /* doplní se po založení projektu */
 const SB_LIBS=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js','https://unpkg.com/@supabase/supabase-js@2.119.1/dist/umd/supabase.js'];
-const ON={sb:null,user:null,prof:null,ready:false,err:'',last:'',busy:false,again:false,tm:null};
+const ON={sb:null,user:null,prof:null,players:[],ready:false,err:'',last:'',busy:false,again:false,tm:null};
 function supaCfg(){let c=SUPA_DEFAULT;try{const o=JSON.parse(localStorage.getItem('fritz_supa')||'null');if(o&&o.url&&o.key)c=o}catch(e){}return c}
 function loadLib(i=0){return new Promise((res,rej)=>{if(window.supabase&&window.supabase.createClient)return res();if(i>=SB_LIBS.length)return rej(new Error('lib'));
   const sc=document.createElement('script');sc.src=SB_LIBS[i];sc.onload=()=>res();sc.onerror=()=>{sc.remove();loadLib(i+1).then(res,rej)};document.head.appendChild(sc)})}
@@ -995,31 +995,51 @@ function mergeS(a,b){a=a||{};const r=Object.assign(freshS(),a,b);
   const seen=new Set();r.hist=[...(a.hist||[]),...(b.hist||[])].filter(h=>{const k=h.at+'|'+h.k;if(seen.has(k))return false;seen.add(k);return true}).sort((x,y)=>x.at-y.at).slice(-400);
   const s2=new Set();r.lb=[...(a.lb||[]),...(b.lb||[])].filter(e=>{const k=e.at+'|'+(e.g||'race')+'|'+e.s;if(s2.has(k))return false;s2.add(k);return true});
   r.bdg=[...new Set([...(a.bdg||[]),...(b.bdg||[])])];return r}
-async function afterLogin(isNew){
+const PKEY='fritz_player';
+async function afterLogin(isNew,pick){
   const uid=ON.user.id;
-  const {data,error}=await ON.sb.from('profiles').select('nick,class_code,state').eq('id',uid).maybeSingle();
+  const {data,error}=await ON.sb.from('players').select('id,nick,class_code').order('created_at',{ascending:true});
   if(error)throw error;
-  ON.prof=data||null;
-  if(!ON.prof)return;   // profil ještě není: dokončí se ve formuláři
-  const cloud=ON.prof.state&&Object.keys(ON.prof.state).length?ON.prof.state:null;
+  ON.players=data||[];
+  if(!ON.players.length){ON.prof=null;return}   // hráč ještě není: dokončí se ve formuláři
+  let want=pick;try{want=want||localStorage.getItem(PKEY)}catch(e){}
+  const pl=ON.players.find(x=>x.id===want)||ON.players[0];
+  await loadPlayer(pl,!ON.prof);
+}
+async function loadPlayer(pl,adoptGuest){
+  const {data,error}=await ON.sb.from('players').select('id,nick,class_code,state').eq('id',pl.id).maybeSingle();
+  if(error)throw error;if(!data)return;
+  const cloud=data.state&&Object.keys(data.state).length?data.state:null;
+  let cache=null;try{cache=JSON.parse(localStorage.getItem('fritz_p_'+pl.id)||'null')}catch(e){}
   let merged;
-  if(S.owner===uid)merged=mergeS(cloud,S);
-  else if(!S.owner&&(S.stars||S.hist.length))merged=mergeS(cloud,S);   // převezme pokrok hosta
-  else merged=Object.assign(freshS(),cloud||{});
-  try{localStorage.setItem('fritz_guest',JSON.stringify(S))}catch(e){}
-  S=merged;S.owner=uid;S.name=ON.prof.nick;S.days=S.days||{};S.hist=S.hist||[];S.lb=S.lb||[];capLb();
+  if(S.owner===pl.id)merged=mergeS(cloud,S);
+  else if(adoptGuest&&!S.owner&&(S.stars||S.hist.length)){try{localStorage.setItem('fritz_guest',JSON.stringify(S))}catch(e){}merged=mergeS(cloud,S)}   // převezme pokrok hosta
+  else merged=cache?mergeS(cloud,cache):Object.assign(freshS(),cloud||{});
+  ON.prof={id:data.id,nick:data.nick,class_code:data.class_code};
+  S=merged;S.owner=pl.id;S.name=data.nick;S.days=S.days||{};S.hist=S.hist||[];S.lb=S.lb||[];S.stk=S.stk||{};capLb();
+  try{localStorage.setItem(PKEY,pl.id)}catch(e){}
   ON.last='';saveLocal();showStars();acctBtn();syncNow();
 }
+async function switchPlayer(id){
+  if(!ON.prof||id===ON.prof.id)return;
+  await syncNow();try{localStorage.setItem('fritz_p_'+ON.prof.id,JSON.stringify(S))}catch(e){}
+  const pl=ON.players.find(x=>x.id===id);if(!pl)return;
+  await loadPlayer(pl,false);talk([['Teď hraje '+pl.nick+'.','cs']]);
+}
+function playerBar(){ // rychlé přepínání hráčů (jen když je jich víc)
+  if(!ON.prof||ON.players.length<2)return '';
+  return `<div class="row" id="plb" style="justify-content:flex-start;margin:0 0 14px;gap:8px"><span class="cz">Kdo hraje:</span>${ON.players.map(x=>`<button class="mode ${x.id===ON.prof.id?'on':''}" data-p="${esc(x.id)}">🧒 ${esc(x.nick)}</button>`).join('')}</div>`}
+function bindPlayerBar(re){app.querySelectorAll('#plb [data-p]').forEach(b=>b.onclick=async()=>{await switchPlayer(b.dataset.p);re()})}
 function schedSync(){if(!ON.sb||!ON.prof)return;clearTimeout(ON.tm);ON.tm=setTimeout(syncNow,3000)}
 function syncNow(){ON.p=(ON.p||Promise.resolve()).then(doSync,doSync);return ON.p}
 async function doSync(){
-  if(!ON.sb||!ON.prof||!ON.user)return;
+  if(!ON.sb||!ON.prof||!ON.user||S.owner!==ON.prof.id)return;
   const tests={};for(const h of S.hist)if(h.k==='test'){const p=Math.round(h.ok/h.n*100);tests[h.t]=Math.max(tests[h.t]||0,p)}
   const best={};for(const e of S.lb){const k=(e.g||'race')+'|'+entSc(e);best[k]=Math.max(best[k]||0,e.s)}
   const row={stars:S.stars,week_key:isoWeek(),week_stars:weekStars(),best,tests,state:S,updated_at:new Date().toISOString()};
   const sig=JSON.stringify([row.stars,row.week_key,row.week_stars,best,tests,S.hist.length,S.lb.length,Object.keys(S.stk).length,S.bdg&&S.bdg.length]);
   if(sig===ON.last)return;
-  try{const {error}=await ON.sb.from('profiles').update(row).eq('id',ON.user.id);if(!error)ON.last=sig}catch(e){}
+  try{const {error}=await ON.sb.from('players').update(row).eq('id',ON.prof.id);if(!error){ON.last=sig;try{localStorage.setItem('fritz_p_'+ON.prof.id,JSON.stringify(S))}catch(e){}}}catch(e){}
 }
 function account(){
   stopGame();cur=null;
@@ -1036,17 +1056,30 @@ function account(){
   if(!ON.user)return authForm('login');
   if(!ON.prof)return profForm();
   app.innerHTML=`<h2 class="t">🧒 Ahoj, ${esc(ON.prof.nick)}!</h2><p class="cz" style="margin:6px 0 14px">Třída: <b>${esc(ON.prof.class_code)}</b> · přihlášený rodič: ${esc(ON.user.email||'')}</p>
+  <div class="sec"><h3>👨‍👧‍👦 Hráči na tomto účtu</h3><p class="cz" style="margin:0 0 10px">Každý hráč má vlastní hvězdy, pokrok a místo v žebříčku. Ťukni na jméno a přepni.</p>
+  <div class="row" id="pls" style="justify-content:flex-start;gap:8px">${ON.players.map(x=>`<button class="mode ${x.id===ON.prof.id?'on':''}" data-p="${esc(x.id)}">🧒 ${esc(x.nick)}</button>`).join('')}${ON.players.length<6?'<button class="mode" id="addp">➕ Přidat hráče</button>':''}</div>
+  <form id="apf" hidden style="margin-top:12px"><div class="setup"><div><label class="cz" for="an">Přezdívka (ne celé jméno)</label><br><input class="nm" id="an" maxlength="16"></div><div><label class="cz" for="ac">Kód třídy</label><br><input class="nm" id="ac" maxlength="30" value="${esc(ON.prof.class_code)}"></div><button class="big go" type="submit">Přidat</button></div><p class="cz" id="amsg"></p></form></div>
   <div class="feat"><button class="fb" id="cb"><span class="em">🏫</span><b>Žebříček třídy</b><small>Soutěž se spolužáky</small></button><button class="fb r" id="hr2" style="background:var(--das);box-shadow:0 6px 0 #146b39"><span class="em">🎮</span><b>Herna</b><small>Sbírej body</small></button><button class="fb" id="pg2" style="background:var(--sun);color:#1d2440;box-shadow:0 6px 0 #c99b10"><span class="em">📈</span><b>Můj pokrok</b><small>Ukládá se i online</small></button></div>
-  <div class="sec"><h3>Nastavení</h3><div class="setup"><div><label class="cz" for="nn">Přezdívka (ne celé jméno)</label><br><input class="nm" id="nn" maxlength="16" value="${esc(ON.prof.nick)}"></div><div><label class="cz" for="cc">Kód třídy</label><br><input class="nm" id="cc" maxlength="30" value="${esc(ON.prof.class_code)}"></div><button class="big go" id="sv">Uložit</button></div><p class="cz" id="msg"></p>
-  <div class="row" style="justify-content:flex-start"><button class="big" id="lo">🚪 Odhlásit</button><button class="big" id="del">🗑 Smazat účet a všechna data</button></div>
+  <div class="sec"><h3>Nastavení hráče ${esc(ON.prof.nick)}</h3><div class="setup"><div><label class="cz" for="nn">Přezdívka (ne celé jméno)</label><br><input class="nm" id="nn" maxlength="16" value="${esc(ON.prof.nick)}"></div><div><label class="cz" for="cc">Kód třídy</label><br><input class="nm" id="cc" maxlength="30" value="${esc(ON.prof.class_code)}"></div><button class="big go" id="sv">Uložit</button></div><p class="cz" id="msg"></p>
+  <div class="row" style="justify-content:flex-start"><button class="big" id="lo">🚪 Odhlásit</button>${ON.players.length>1?'<button class="big" id="delp">🗑 Smazat jen tohoto hráče</button>':''}<button class="big" id="del">🗑 Smazat účet a všechna data</button></div>
   <p class="cz" style="font-size:15px">Ukládáme jen přezdívku, kód třídy, body a pokrok. Spolužáci vidí jen přezdívku a body. E-mail rodiče nikdo jiný nevidí.</p></div>`;
   app.querySelector('#cb').onclick=classBoard;app.querySelector('#hr2').onclick=herna;app.querySelector('#pg2').onclick=progress;
   const msg=app.querySelector('#msg');
   app.querySelector('#sv').onclick=async()=>{const nick=cleanNick(app.querySelector('#nn').value),cls=cleanCls(app.querySelector('#cc').value);if(!nick||!cls){msg.textContent='Přezdívka 2–16 znaků, kód třídy 3–30 znaků.';return}
-    try{const {error}=await ON.sb.from('profiles').update({nick,class_code:cls}).eq('id',ON.user.id);if(error)throw error;ON.prof.nick=nick;ON.prof.class_code=cls;S.name=nick;saveLocal();acctBtn();msg.textContent='Uloženo ✔'}catch(e){msg.textContent=czErr(e)}};
-  app.querySelector('#lo').onclick=async()=>{await syncNow();try{await ON.sb.auth.signOut()}catch(e){}ON.user=null;ON.prof=null;S=freshS();saveLocal();showStars();acctBtn();talk([['Odhlášeno.','cs']]);home()};
+    try{const {error}=await ON.sb.from('players').update({nick,class_code:cls}).eq('id',ON.prof.id);if(error)throw error;ON.prof.nick=nick;ON.prof.class_code=cls;const pl=ON.players.find(x=>x.id===ON.prof.id);if(pl){pl.nick=nick;pl.class_code=cls}S.name=nick;saveLocal();acctBtn();account()}catch(e){msg.textContent=czErr(e)}};
+  app.querySelectorAll('#pls [data-p]').forEach(b=>b.onclick=async()=>{await switchPlayer(b.dataset.p);account()});
+  const apf=app.querySelector('#apf'),addp=app.querySelector('#addp');if(addp)addp.onclick=()=>{apf.hidden=false;app.querySelector('#an').focus()};
+  apf.onsubmit=async ev=>{ev.preventDefault();const am=app.querySelector('#amsg');const nick=cleanNick(app.querySelector('#an').value),cls=cleanCls(app.querySelector('#ac').value);
+    if(!nick||!cls){am.textContent='Přezdívka 2–16 znaků, kód třídy 3–30 znaků.';return}
+    try{await syncNow();try{localStorage.setItem('fritz_p_'+ON.prof.id,JSON.stringify(S))}catch(e){}
+      const {data,error}=await ON.sb.from('players').insert({owner:ON.user.id,nick,class_code:cls,consent_at:new Date().toISOString()}).select('id,nick,class_code').single();if(error)throw error;
+      ON.players.push(data);S=freshS();S.owner=null;await loadPlayer(data,false);confetti(20);talk([['Nový hráč '+nick+' je připravený.','cs']]);account()}catch(e){am.textContent=czErr(e)}};
+  const dp=app.querySelector('#delp');if(dp)dp.onclick=async()=>{if(!dp.dataset.s){dp.dataset.s=1;dp.textContent='Opravdu smazat hráče '+ON.prof.nick+'? Klikni znovu';dp.style.background='var(--tom)';dp.style.color='#fff';return}
+    try{const gone=ON.prof.id;const {error}=await ON.sb.from('players').delete().eq('id',gone);if(error)throw error;try{localStorage.removeItem('fritz_p_'+gone)}catch(e){}
+      ON.players=ON.players.filter(x=>x.id!==gone);ON.prof=null;S=freshS();await loadPlayer(ON.players[0],false);account()}catch(e){msg.textContent=czErr(e)}};
+  app.querySelector('#lo').onclick=async()=>{await syncNow();try{await ON.sb.auth.signOut()}catch(e){}ON.user=null;ON.prof=null;ON.players=[];S=freshS();saveLocal();showStars();acctBtn();talk([['Odhlášeno.','cs']]);home()};
   const d=app.querySelector('#del');d.onclick=async()=>{if(!d.dataset.s){d.dataset.s=1;d.textContent='Opravdu smazat? Nejde to vrátit. Klikni znovu';d.style.background='var(--tom)';d.style.color='#fff';return}
-    try{const {error}=await ON.sb.rpc('delete_me');if(error)throw error;try{await ON.sb.auth.signOut()}catch(e){}ON.user=null;ON.prof=null;S=freshS();saveLocal();showStars();acctBtn();home()}catch(e){msg.textContent=czErr(e)}};
+    try{const {error}=await ON.sb.rpc('delete_me');if(error)throw error;try{await ON.sb.auth.signOut()}catch(e){}ON.user=null;ON.prof=null;ON.players=[];try{Object.keys(localStorage).filter(k=>k.startsWith('fritz_p_')).forEach(k=>localStorage.removeItem(k));localStorage.removeItem(PKEY)}catch(e){}S=freshS();saveLocal();showStars();acctBtn();home()}catch(e){msg.textContent=czErr(e)}};
   talk([['Ahoj '+ON.prof.nick+'! Podívej se na žebříček třídy, nebo si zahraj.','cs']]);
 }
 const cleanNick=v=>{v=String(v||'').replace(/[<>]/g,'').trim().slice(0,16);return v.length>=2?v:''};
@@ -1056,7 +1089,7 @@ function authForm(mode){
   app.innerHTML=`<h2 class="t">👤 ${T2[0]}</h2><div class="sec" style="max-width:560px">
   <form id="af" novalidate><p><label class="cz" for="em">E-mail rodiče</label><br><input class="nm" id="em" type="email" autocomplete="email" style="width:100%" required></p>
   ${mode!=='forgot'?`<p><label class="cz" for="pw">Heslo${mode==='reg'?' (aspoň 8 znaků)':''}</label><br><input class="nm" id="pw" type="password" autocomplete="${mode==='reg'?'new-password':'current-password'}" style="width:100%" required></p>`:''}
-  ${mode==='reg'?`<p><label class="cz" for="nn">Přezdívka dítěte (ne celé jméno)</label><br><input class="nm" id="nn" maxlength="16" style="width:100%" placeholder="např. Kuba K."></p>
+  ${mode==='reg'?`<p><label class="cz" for="nn">Přezdívka dítěte (ne celé jméno)</label><br><input class="nm" id="nn" maxlength="16" style="width:100%" placeholder="např. Kuba K."><br><small class="cz">Další dítě přidáte po přihlášení v Účtu.</small></p>
   <p><label class="cz" for="cc">Kód třídy (dostanete od organizátora)</label><br><input class="nm" id="cc" maxlength="30" style="width:100%" placeholder="např. KLADSKA-2B"></p>
   <p class="cz" style="font-size:15px"><label><input type="checkbox" id="ok" style="width:22px;height:22px;vertical-align:middle"> Jsem rodič/zákonný zástupce. Souhlasím s uložením e-mailu, přezdívky, kódu třídy, bodů a pokroku dítěte pro účely této aplikace. Spolužáci uvidí jen přezdívku a body. Účet i data můžu kdykoli smazat.</label></p>`:''}
   <div class="row" style="justify-content:flex-start"><button class="big go" type="submit" id="go2">${T2[1]}</button></div></form>
@@ -1074,7 +1107,7 @@ function authForm(mode){
         if(pw.length<8)throw new Error('Heslo musí mít aspoň 8 znaků.');if(!nick)throw new Error('Přezdívka musí mít 2–16 znaků.');if(!cls)throw new Error('Zadejte kód třídy (3–30 znaků).');if(!b('ok').checked)throw new Error('Pro založení účtu je potřeba souhlas rodiče.');
         const {data,error}=await ON.sb.auth.signUp({email,password:pw});if(error)throw error;
         if(!data.session){msg.textContent='Účet je založený, ale je potřeba potvrdit e-mail. Správce má v Supabase vypnout „Confirm email“, nebo klikněte na odkaz v e-mailu a pak se přihlaste.';go.disabled=false;return}
-        ON.user=data.user;const {error:e2}=await ON.sb.from('profiles').insert({id:ON.user.id,nick,class_code:cls,consent_at:new Date().toISOString()});if(e2)throw e2;
+        ON.user=data.user;const {error:e2}=await ON.sb.from('players').insert({owner:ON.user.id,nick,class_code:cls,consent_at:new Date().toISOString()});if(e2)throw e2;
         await afterLogin(true);confetti(30);talk([['Účet je hotový. Vítej, '+nick+'!','cs']]);account()}
       else{const {error}=await ON.sb.auth.resetPasswordForEmail(email);if(error)throw error;resetForm(email)}
     }catch(e){msg.textContent=e&&e.message&&/^[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ].*\.$/.test(e.message)&&!/Invalid|already|rate|fetch/i.test(e.message)?e.message:czErr(e);go.disabled=false}};
@@ -1098,7 +1131,7 @@ function profForm(){
   app.querySelector('#lo').onclick=async()=>{try{await ON.sb.auth.signOut()}catch(e){}ON.user=null;acctBtn();home()};
   app.querySelector('#pf').onsubmit=async ev=>{ev.preventDefault();const nick=cleanNick(app.querySelector('#nn').value),cls=cleanCls(app.querySelector('#cc').value);
     if(!nick||!cls){msg.textContent='Přezdívka 2–16 znaků, kód třídy 3–30 znaků.';return}if(!app.querySelector('#ok').checked){msg.textContent='Je potřeba souhlas rodiče.';return}
-    try{const {error}=await ON.sb.from('profiles').insert({id:ON.user.id,nick,class_code:cls,consent_at:new Date().toISOString()});if(error)throw error;await afterLogin(true);account()}catch(e){msg.textContent=czErr(e)}};
+    try{const {error}=await ON.sb.from('players').insert({owner:ON.user.id,nick,class_code:cls,consent_at:new Date().toISOString()});if(error)throw error;await afterLogin(false);account()}catch(e){msg.textContent=czErr(e)}};
 }
 let CB_TAB='week';
 async function classBoard(){
@@ -1106,7 +1139,7 @@ async function classBoard(){
   if(!ON.prof){account();return}
   app.innerHTML=`<h2 class="t">🏫 Žebříček třídy ${esc(ON.prof.class_code)}</h2><div class="board"><p class="q">Načítám…</p></div>`;
   await syncNow();
-  let rows=[];try{const {data,error}=await ON.sb.rpc('class_board');if(error)throw error;rows=data||[]}catch(e){app.querySelector('.board').innerHTML=`<p>${esc(czErr(e))}</p>`;return}
+  let rows=[];try{const {data,error}=await ON.sb.rpc('class_board',{p_player:ON.prof.id});if(error)throw error;rows=data||[]}catch(e){app.querySelector('.board').innerHTML=`<p>${esc(czErr(e))}</p>`;return}
   const tabs=[['week','⭐ Tento týden'],['stars','🌟 Celkem'],...GAMES.filter(g=>g.id!=='daily').map(g=>[g.id,g.em+' '+g.name])];
   const val=r=>CB_TAB==='week'?r.week_stars:CB_TAB==='stars'?r.stars:((r.best||{})[CB_TAB+'|'+scope()]||0);
   const list=rows.map(r=>({...r,v:+val(r)||0})).sort((a,b)=>b.v-a.v);

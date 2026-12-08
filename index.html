@@ -187,6 +187,26 @@ button:active:not(:disabled){transform:translateY(3px)}
 .mode.on{box-shadow:0 5px 0 #1b5fae}
 @media(max-width:700px){.hero svg{max-height:140px}.top{border-radius:0 0 20px 20px}.top h1::before{content:''}.feat{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fb{grid-template-columns:1fr;text-align:center;padding:14px 10px;justify-items:center}.fb .em{grid-row:auto;font-size:42px}.fb b{font-size:19px}.fb small{font-size:13px}.hero::after{display:none}.topic .em{width:60px;height:60px;font-size:36px}}
 @media(prefers-reduced-motion:reduce){.hero svg{animation:none}.fb:hover,.gm:hover,.topic:hover,.lbc:hover{transform:none}}
+
+/* v11 */
+.goal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;background:var(--card);border-radius:26px;padding:14px 16px;box-shadow:0 6px 0 var(--soft);margin-bottom:20px;border:2px solid light-dark(rgba(29,36,64,.05),rgba(255,255,255,.06))}
+.gl{display:flex;align-items:center;gap:12px}.goal .cz{font-size:15px;line-height:1.3}.gl.gs{flex-wrap:wrap;gap:8px}.gl .mode{min-height:48px;font-size:16px;padding:0 12px}
+.ring{--p:0;width:66px;height:66px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--das) calc(var(--p)*1%),var(--soft) 0)}.ring span{background:var(--card);width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px}
+.lvb{width:58px;height:58px;flex:none;border-radius:18px;background:linear-gradient(135deg,#ffd23f,#ff8c1a);color:#1d2440;display:grid;place-items:center;font-size:26px;box-shadow:0 4px 0 #c97a10}
+.xp{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:4px 0}.xp i{display:block;height:100%;background:linear-gradient(90deg,var(--sky),#9b59d0)}
+.artb{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}.artb .big{min-height:84px;font-size:30px;font-weight:700;color:#fff}
+.artb .a-der{background:var(--der);box-shadow:0 5px 0 #1d4fa0}.artb .a-die{background:var(--die);box-shadow:0 5px 0 #9e2633}.artb .a-das{background:var(--das);box-shadow:0 5px 0 #146b39}
+#aq{border-radius:22px;padding:8px;transition:background .2s}#aq.okf{background:#d6f5e2;color:#1d2440}#aq.badf{background:#ffe0e0;color:#1d2440}
+.holes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+.hole{min-height:96px;border-radius:50% 50% 22px 22px/40% 40% 22px 22px;background:radial-gradient(ellipse at 50% 85%,#5b3a1e 0 40%,#7a5230 41%);position:relative;overflow:hidden;padding:0}
+.hole span{position:absolute;left:6%;right:6%;bottom:-70px;background:#fff;color:#1d2440;border-radius:16px;padding:8px 4px;font-weight:700;font-size:clamp(15px,3.6vw,22px);transition:bottom .18s;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.hole.up span{bottom:14px}.hole.hit span{background:#d6f5e2}.hole.miss{animation:shake .4s}
+.mt{display:grid;grid-template-columns:1fr 1.4fr;gap:12px;margin-top:8px}.mt>div{display:grid;gap:10px}
+.mL,.mR{min-height:64px;background:var(--bg);border:4px solid transparent;border-radius:18px}.mL{font-size:40px}.mR{font-size:clamp(17px,3.8vw,22px);font-weight:600}
+.mL.sel{border-color:var(--sky)}.mL.ok,.mR.ok{opacity:.45;border-color:var(--das)}.mR.bad{animation:shake .4s;border-color:var(--die)}
+.gn{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin:10px 0}.gc{background:var(--bg);border-radius:18px;padding:10px 4px;display:grid;place-items:center;gap:2px}.gc span{font-size:52px;line-height:1.1}.gc small{font-size:15px;font-weight:600}.gc.q2{border:3px dashed var(--sky)}
+.avg .lk{opacity:.55;display:grid;place-items:center;font-size:28px}.avg .lk small{font-size:11px}
+@media(max-width:700px){.hole{min-height:84px}.gc span{font-size:40px}}
 </style>
 </head>
 <body>
@@ -270,14 +290,15 @@ function confetti(n=24){const fx=document.getElementById('fx');const e=['⭐','�
   for(let i=0;i<n;i++){const s=document.createElement('i');s.textContent=e[i%e.length];s.style.left=Math.random()*100+'vw';s.style.animationDelay=Math.random()*.5+'s';fx.appendChild(s);setTimeout(()=>s.remove(),2200)}}
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const totPts=()=>{if(S.gp==null)S.gp=(S.lb||[]).reduce((a,e)=>a+(+e.s||0),0);return S.stars*10+S.gp};
-function addStar(n=1){S.stars+=n;const t=today();S.days[t]=(S.days[t]||0)+n;save();showStars()}
+function addStar(n=1){S.stars+=n;const t=today();S.days[t]=(S.days[t]||0)+n;save();showStars();setTimeout(()=>{checkGoal();checkLevel()},50)}
 function logH(o){o.d=today();o.at=Date.now();S.hist.push(o);if(S.hist.length>400)S.hist=S.hist.slice(-400);if(!S.days[o.d])S.days[o.d]=0;save();setTimeout(checkBadges,1500)}
 let cur=null,mode='learn',idx=0;
 
 function home(){
   stopGame();cur=null;const tab=S.tab||2;
   app.innerHTML=`<section class="hero">${FOX}<div><h2>Ahoj! Já jsem lišák Fritz.</h2><p>Vyber si svou třídu. Každá třída má základní témata a k tomu něco navíc. Za každou správnou odpověď dostaneš hvězdičku ⭐ a za vyhraný kvíz samolepku do alba.</p></div></section>
-  <div class="feat"><button class="fb r" id="fHerna" style="background:var(--das);box-shadow:0 6px 0 #146b39"><span class="em">🎮</span><b>Herna</b><small>9 her, úkol dne, odznaky a žebříček třídy</small></button><button class="fb r" id="fRace"><span class="em">🏁</span><b>Soutěž s časem</b><small>60 sekund, vyber třídu 2–4. Překonáš rekord?</small></button><button class="fb" id="fBoards" style="background:var(--sky);color:#fff;box-shadow:0 6px 0 #1f5fb0"><span class="em">🏆</span><b>Žebříčky</b><small>Rekordy ve všech hrách a žebříček třídy</small></button><button class="fb" id="fProg"><span class="em">📈</span><b>Můj pokrok</b><small>Hvězdy po dnech, známky z testů</small></button></div>
+  ${goalCard()}
+  <div class="feat"><button class="fb r" id="fHerna" style="background:var(--das);box-shadow:0 6px 0 #146b39"><span class="em">🎮</span><b>Herna</b><small>13 her, úkol dne, opakování chyb a odznaky</small></button><button class="fb r" id="fRace"><span class="em">🏁</span><b>Soutěž s časem</b><small>60 sekund, vyber třídu 2–4. Překonáš rekord?</small></button><button class="fb" id="fBoards" style="background:var(--sky);color:#fff;box-shadow:0 6px 0 #1f5fb0"><span class="em">🏆</span><b>Žebříčky</b><small>Rekordy ve všech hrách a žebříček třídy</small></button><button class="fb" id="fProg"><span class="em">📈</span><b>Můj pokrok</b><small>Hvězdy po dnech, známky z testů</small></button></div>
   <div class="gtabs" role="tablist">${[2,3,4].map(g=>`<button class="gtab ${tab===g?'on':''}" role="tab" aria-selected="${tab===g}" data-g="${g}">${g}. třída<small>${{2:'první kroky',3:'pokračujeme',4:'pro pokročilé'}[g]}</small></button>`).join('')}</div>
   <h3 class="lvh">📘 Základ · ${tab}. třída</h3><div class="grid">${T.map((t,i)=>t.lv!==tab||!t.lk?'':`<button class="topic" data-t="${i}"><span class="em">${t.em}</span><b>${t.cz}</b><small>${t.de}</small>${S.stk[t.id]?`<span class="done">✔ samolepka ${t.st} získána</span>`:''}</button>`).join('')}</div>
   <h3 class="lvh ex">⭐ Nad rámec · ${tab}. třída</h3><div class="grid">${T.map((t,i)=>t.lv!==tab||t.lk?'':`<button class="topic" data-t="${i}"><span class="em">${t.em}</span><b>${t.cz}</b><small>${t.de}</small>${S.stk[t.id]?`<span class="done">✔ samolepka ${t.st} získána</span>`:''}</button>`).join('')}</div>
@@ -288,7 +309,7 @@ function home(){
   <p>Stačí 10 minut denně: nejdřív „Učíme se“, pak „Kvíz“ a „Pexeso“, výslovnost v „Mluv“ a na konci „Test“ se známkou. Bez přihlášení se pokrok ukládá jen v tomto prohlížeči. S účtem (👤 nahoře) se pokrok ukládá online a dítě soutěží v žebříčku třídy pod přezdívkou. Témata jsou rozdělená podle tříd (2.–4. třída). U každé třídy je „Základ“ a „Nad rámec“ s témata navíc.</p></div>`;
   app.querySelectorAll('.gtab').forEach(b=>b.onclick=()=>{S.tab=+b.dataset.g;save();home();talk([[b.dataset.g+'. třída','cs']])});
   app.querySelector('#vt').onclick=()=>{lv();talk([['Hallo, ich bin Fritz.','de'],['Ahoj, já jsem lišák Fritz.','cs']]);const d=pickV('de'),c=pickV('cs');app.querySelector('#vti').textContent='Německý hlas: '+(d?d.name:'nenalezen')+' · Český hlas: '+(c?c.name:'nenalezen')+(CZ?'':' (čeština je vypnutá)')};
-  app.querySelector('#fHerna').onclick=herna;app.querySelector('#fRace').onclick=raceStart;app.querySelector('#fProg').onclick=progress;app.querySelector('#fBoards').onclick=boards;
+  app.querySelector('#fHerna').onclick=herna;app.querySelector('#fRace').onclick=raceStart;app.querySelector('#fProg').onclick=progress;app.querySelector('#fBoards').onclick=boards;bindGoal();
   app.querySelectorAll('.topic').forEach(b=>b.onclick=()=>{cur=T[+b.dataset.t];mode='learn';idx=0;topic();talk([[cur.cz,'cs'],[cur.de,'de'],['Poslechni si slovo a zopakuj ho nahlas.','cs'],[cur.w[0][0],'de'],[cur.w[0][1],'cs']])});
 }
 function topic(){
@@ -332,9 +353,9 @@ function quiz(){
   <div class="dots">Otázka ${Q.i+1} / ${Q.list.length} · ${'⭐'.repeat(Q.ok)}</div></div>`;
   st.querySelector('#sp').onclick=()=>talk([['Kde je','cs'],[w[0],'de']]);
   st.querySelectorAll('.ch').forEach(b=>b.onclick=()=>{const o=opts[+b.dataset.i];
-    if(o===w){b.classList.add('ok');if(!Q.miss){Q.ok++;addStar()}confetti(12);talk([[rnd(PRAISE),'de'],[rnd(CZP)+' '+w[1]+' je '+w[0]+'.','cs']]);
+    if(o===w){b.classList.add('ok');if(!Q.miss){Q.ok++;addStar();rvHit(w)}confetti(12);talk([[rnd(PRAISE),'de'],[rnd(CZP)+' '+w[1]+' je '+w[0]+'.','cs']]);
       st.querySelectorAll('.ch').forEach(x=>x.disabled=true);setTimeout(()=>{Q.i++;quiz()},1300)}
-    else{Q.miss=true;b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');talk([['Nein, das ist '+o[0]+'.','de'],['To je '+o[1]+'. Zkus to ještě jednou!','cs'],[w[0],'de']])}});
+    else{Q.miss=true;rvMiss(w);b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');talk([['Nein, das ist '+o[0]+'.','de'],['To je '+o[1]+'. Zkus to ještě jednou!','cs'],[w[0],'de']])}});
   talk([[Q.i===0?'Poslouchej a ťukni na správný obrázek. Kde je':'Kde je','cs'],[w[0],'de']]);
 }
 function mem(){
@@ -371,7 +392,7 @@ function bindQ(root,q,done,fast){
   else if(q.kind==='word')talk([[fast?'Jak se to řekne?':'Jak se tohle řekne německy? Vyber správné slovo.','cs']]);
   else talk([[(fast?'':'Vyber německé slovo. ')+'Jak se řekne '+q.w[1].replace(/\(.*?\)/g,'')+'?','cs']]);
   root.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
-    const o=q.opts[+b.dataset.i],ok=o===q.w;
+    const o=q.opts[+b.dataset.i],ok=o===q.w;if(ok)rvHit(q.w);else rvMiss(q.w);
     root.querySelectorAll('[data-i]').forEach(x=>{x.disabled=true;if(q.opts[+x.dataset.i]===q.w)x.classList.add('ok')});
     if(!ok)b.classList.add('bad');
     if(ok)talk(fast?[['Správně!','cs']]:[[rnd(PRAISE),'de'],[rnd(CZP),'cs']]);else talk([['Ne. Správně je','cs'],[q.w[0],'de']]);
@@ -429,7 +450,7 @@ function raceQ(){
 function raceEnd(){
   const e={n:S.name,sc:scope(),s:RC.score,ok:RC.ok,q:RC.n,d:today(),at:Date.now()};
   const prevBest=bestOf('race',e.n);e.g='race';
-  S.lb.push(e);capLb();logH({k:'race',s:e.s,ok:e.ok,q:e.q,n:e.n});
+  totPts();S.gp+=(+e.s||0);S.lb.push(e);capLb();logH({k:'race',s:e.s,ok:e.ok,q:e.q,n:e.n});setTimeout(checkLevel,1200);
   const rank=S.lb.filter(x=>(x.g||'race')==='race'&&entSc(x)===e.sc).indexOf(e)+1,rec=e.s>prevBest;
   if(rec)confetti(50);
   talk([[rec?'Neuer Rekord!':'Gut gemacht!','de'],[(rec?'Nový osobní rekord! ':'')+'Máš '+e.s+' bodů.','cs']]);
@@ -457,7 +478,7 @@ function progress(){
   <div class="sec"><h3>Hvězdičky za posledních 14 dní</h3><div class="bars">${days.map(([k,v,d])=>`<div title="${k}"><i style="height:${Math.round(v/mx*100)}%">${v?`<em>${v}</em>`:''}</i>${d.getDate()}.</div>`).join('')}</div></div>
   <div class="sec"><h3>Testy – nejlepší výsledek</h3>${per.map(x=>`<div class="hr"><span>${x.t.em} ${x.t.cz} <small style="color:var(--mute)">${x.t.lv}. tř.${x.t.lk?'':' +'}</small></span><span class="bg"><i style="width:${x.best||0}%"></i></span><span>${x.best===null?'<small style="color:var(--mute)">zatím ne</small>':`${x.best} % · známka ${grade(x.best)}`}</span></div>`).join('')}
   <p class="cz" style="font-size:16px">Test najdeš v každém tématu pod tlačítkem 📝 Test.${spN?` Mluvení: celkem ${spOk} z ${spN} slov řečeno správně.`:''}</p></div>
-  <div class="sec"><h3>🏅 Odznaky</h3>${badgeHTML()}</div><div class="sec"><h3>🎮 Rekordy v herně</h3>${GAMES.filter(g=>g.id!=='daily').map(g=>{const b=bestOf(g.id);const top=S.lb.filter(e=>(e.g||'race')===g.id)[0];return `<div class="hr"><span>${g.em} ${g.name}</span><span class="bg"><i style="width:${Math.min(100,b/3)}%;background:var(--sky)"></i></span><span>${b?`${b} b. · ${esc(top.n)}`:'<small style="color:var(--mute)">zatím ne</small>'}</span></div>`}).join('')}<h3 style="margin-top:16px">🏁 Žebříček soutěže s časem</h3>${lbTable(null)}<div class="row" style="justify-content:flex-start"><button class="big go" id="rc">🎮 Do herny</button></div></div>
+  <div class="sec"><h3>🏅 Odznaky</h3>${badgeHTML()}</div><div class="sec"><h3>🎮 Rekordy v herně</h3>${GAMES.filter(g=>!NOLB.has(g.id)).map(g=>{const b=bestOf(g.id);const top=S.lb.filter(e=>(e.g||'race')===g.id)[0];return `<div class="hr"><span>${g.em} ${g.name}</span><span class="bg"><i style="width:${Math.min(100,b/3)}%;background:var(--sky)"></i></span><span>${b?`${b} b. · ${esc(top.n)}`:'<small style="color:var(--mute)">zatím ne</small>'}</span></div>`}).join('')}<h3 style="margin-top:16px">🏁 Žebříček soutěže s časem</h3>${lbTable(null)}<div class="row" style="justify-content:flex-start"><button class="big go" id="rc">🎮 Do herny</button></div></div>
   <div class="sec"><h3>Poslední aktivita</h3>${recent.length?recent.map(h=>`<p style="margin:6px 0">${esc((+h.d.slice(8,10))+'. '+(+h.d.slice(5,7))+'.')} – ${lbl(h)}</p>`).join(''):'<p class="cz">Zatím nic. Zkus test nebo soutěž!</p>'}
   <p class="cz" style="font-size:15px">Pokrok se ukládá jen v tomto prohlížeči na tomto zařízení.</p><div class="row" style="justify-content:flex-start"><button class="big" id="clr">🗑 Vymazat pokrok</button></div></div>`;
   app.querySelector('#rc').onclick=herna;
@@ -554,7 +575,12 @@ const GAMES=[
  {id:'memt',em:'⏱️',name:'Pexeso na čas',desc:'Najdi dvojice co nejrychleji'},
  {id:'gap',em:'✏️',name:'Doplň větu',desc:'Doplň chybějící slovo do německé věty'},
  {id:'cross',em:'🧩',name:'Křížovka',desc:'Napiš slova do řádků a odhal tajenku'},
- {id:'daily',em:'📅',name:'Úkol dne',desc:'10 otázek každý den, bonus ⭐ navíc'}
+ {id:'art',em:'🎨',name:'der, die, das',desc:'Přiřaď správný člen. Modrá, červená, zelená'},
+ {id:'whack',em:'🔨',name:'Plácačka',desc:'Plácni slovo, které patří k obrázku'},
+ {id:'match',em:'🔗',name:'Spojovačka',desc:'Spoj obrázky s německými slovy na čas'},
+ {id:'gone',em:'🙈',name:'Co zmizelo?',desc:'Zapamatuj si obrázky a najdi, co chybí'},
+ {id:'daily',em:'📅',name:'Úkol dne',desc:'10 otázek každý den, bonus ⭐ navíc'},
+ {id:'review',em:'🔁',name:'Opakuj chyby',desc:'Slova, ve kterých jsi chyboval, se vrací, dokud je neumíš'}
 ];
 const gName=g=>(GAMES.find(x=>x.id===g)||{}).name||g;
 const scope=()=>S.sc||'2b';
@@ -571,7 +597,7 @@ const bestOf=(g,n,sc)=>{sc=sc||scope();return Math.max(0,...S.lb.filter(e=>(e.g|
 function addScore(g,s,extra){
   const n=S.name||'Hráč';const prev=bestOf(g,n);
   const e=Object.assign({g,n,sc:scope(),s,d:today(),at:Date.now()},extra||{});
-  totPts();S.gp+=(+s||0);S.lb.push(e);capLb();logH({k:'game',g,s,n});
+  totPts();S.gp+=(+s||0);S.lb.push(e);capLb();logH({k:'game',g,s,n});setTimeout(checkLevel,1200);
   const list=S.lb.filter(x=>(x.g||'race')===g&&entSc(x)===e.sc);const rank=list.indexOf(e)+1;
   return {e,rec:s>prev&&s>0,prev,rank};
 }
@@ -598,7 +624,7 @@ function herna(){
   <div class="sec setup"${ON.prof?' hidden':''}><div><label for="nm" class="cz">Kdo hraje?</label><br><input class="nm" id="nm" list="nms" maxlength="16" value="${esc(S.name||'')}" placeholder="Tvoje jméno"><datalist id="nms">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
   </div>
   <div class="sec">${scopePicker()}</div>
-  <div class="games">${GAMES.map(g=>{const b=bestOf(g.id,S.name);const dd=g.id==='daily'&&S.daily&&S.daily[td];return `<button class="gm ${g.id==='daily'?'dl':''}" data-g="${g.id}"><span class="em">${g.em}</span><b>${g.name}</b><small>${g.desc}</small><span class="gb">${g.id==='daily'?(dd?`✔ dnes splněno (${dd.ok}/10)`:'⭐ dnes ještě nesplněno'):(b?`🏆 tvůj rekord ${b}`:'zatím nehráno')}</span></button>`}).join('')}</div>
+  <div class="games">${GAMES.map(g=>{const b=bestOf(g.id,S.name);const dd=g.id==='daily'&&S.daily&&S.daily[td];return `<button class="gm ${g.id==='daily'?'dl':''}" data-g="${g.id}"><span class="em">${g.em}</span><b>${g.name}</b><small>${g.desc}</small><span class="gb">${g.id==='review'?(rvDue().length?`🔁 dnes k opakování: ${rvDue().length}`:'🌈 nic k opakování'):g.id==='daily'?(dd?`✔ dnes splněno (${dd.ok}/10)`:'⭐ dnes ještě nesplněno'):(b?`🏆 tvůj rekord ${b}`:'zatím nehráno')}</span></button>`}).join('')}</div>
   <div class="row" style="justify-content:flex-start;margin:0 0 20px"><button class="big go" id="cbB">${ON.prof?'🏫 Žebříček třídy':'👤 Přihlásit se a soutěžit se třídou'}</button></div>
   <div class="sec"><h3>🏅 Odznaky</h3>${badgeHTML()}</div>`;
   app.querySelector('#cbB').onclick=()=>ON.prof?classBoard():account();
@@ -606,7 +632,129 @@ function herna(){
   bindScope(()=>{const v=nm.value.trim();if(v)S.name=v.slice(0,16);herna()});bindPlayerBar(herna);
   app.querySelectorAll('.gm').forEach(b=>b.onclick=()=>{S.name=(nm.value||'Hráč').trim().slice(0,16)||'Hráč';save();startGame(b.dataset.g)});
 }
-function startGame(g){stopGame();({race:raceStart,balloon:gBalloon,spell:gSpell,tf:gTF,listen:gListen,memt:gMemT,gap:gGap,cross:gCross,daily:gDaily})[g]()}
+/* ================= v11: nové hry + motivace ================= */
+const NOLB=new Set(['daily','review']);
+/* --- úrovně --- */
+const LVLN=['Vajíčko 🥚','Kuřátko 🐣','Liščátko 🦊','Průzkumník 🧭','Cestovatel 🚲','Detektiv 🔍','Kapitán ⚓','Rytíř 🛡️','Čaroděj 🧙','Mistr němčiny 🏆'];
+const lvlNeed=n=>150*n*(n-1);           // body potřebné na úroveň n (1:0, 2:300, 3:900, 4:1800 …)
+const lvlOf=p=>{let n=1;while(p>=lvlNeed(n+1))n++;return n};
+const lvlName=n=>n<=LVLN.length?LVLN[n-1]:'Mistr němčiny 🏆 ×'+(n-LVLN.length+1);
+function lvlInfo(){const p=totPts(),n=lvlOf(p),a=lvlNeed(n),b=lvlNeed(n+1);return {p,n,name:lvlName(n),pct:Math.round((p-a)/(b-a)*100),left:b-p}}
+function checkLevel(){const L=lvlInfo();if(S.lvl==null){S.lvl=L.n;return}
+  if(L.n>S.lvl){S.lvl=L.n;save();confetti(60);toast('🎉 Nová úroveň '+L.n+': '+L.name);talk([['Super! Nová úroveň: '+L.name.replace(/[^\p{L}\p{N} ]/gu,'').trim()+'.','cs']]);
+    const nu=AVX.filter(([a,l])=>l===L.n);if(nu.length)setTimeout(()=>toast('🔓 Nový obrázek: '+nu.map(x=>x[0]).join(' ')),2600)}
+  whoShow()}
+function toast(t){const e=document.getElementById('toast');if(!e)return;e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,2400)}
+/* --- odemykatelné obrázky --- */
+const AVX=[['🐼',3],['🦁',4],['🐸',5],['🦄',6],['🤖',7],['🧙',8],['🐲',10]];
+/* --- denní cíl a série --- */
+const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function goalNow(){const g=S.goal||10,t=S.days[today()]||0;return {g,t,pct:Math.min(100,Math.round(t/g*100)),done:t>=g}}
+function streakDays(){ // série dnů s cvičením; 1 vynechaný den za týden se odpouští (žádné trestání)
+  let s=0,skips=0;const d=new Date();if(!S.days[dayKey(d)])d.setDate(d.getDate()-1);
+  for(let i=0;i<400;i++){const k=dayKey(d);if(S.days[k]){s++}else{skips++;if(skips>Math.floor(s/7)+1||skips>2)break}d.setDate(d.getDate()-1)}return s}
+function checkGoal(){const G=goalNow();S.gdone=S.gdone||{};const td=today();
+  if(G.done&&!S.gdone[td]){S.gdone[td]=1;totPts();S.gp+=20;save();confetti(40);toast('🎯 Dnešní cíl splněn! +20 bodů');talk([['Dnešní cíl je splněný. Dostáváš dvacet bodů navíc!','cs']])}}
+function goalCard(){const G=goalNow(),L=lvlInfo(),st=streakDays(),rv=rvDue().length;
+  return `<div class="goal"><div class="gl"><div class="ring" style="--p:${G.pct}"><span>${G.done?'✔':G.t+'/'+G.g}</span></div><div><b>🎯 Dnešní cíl: ${G.g} ⭐</b><br><span class="cz">${G.done?'Splněno! Můžeš si dál hrát pro radost.':'Ještě '+(G.g-G.t)+' ⭐ a máš +20 bodů.'}</span></div></div>
+  <div class="gl"><div class="lvb"><b>${L.n}</b></div><div style="flex:1"><b>${esc(L.name)}</b><div class="xp"><i style="width:${L.pct}%"></i></div><span class="cz">${L.p} bodů · do další úrovně ${L.left}</span></div></div>
+  <div class="gl gs"><span>🔥 Série <b>${st}</b> ${st===1?'den':st>=2&&st<=4?'dny':'dní'}</span>${rv?`<button class="mode" id="rvB">🔁 Opakuj chyby (${rv})</button>`:'<span class="cz">🔁 Žádné chyby k opakování</span>'}<button class="mode" id="glB">Cíl: ${G.g} ⭐ ✎</button></div></div>`}
+function bindGoal(){const g=app.querySelector('#glB');if(g)g.onclick=()=>{const o=[5,10,20,30];S.goal=o[(o.indexOf(S.goal||10)+1)%o.length];save();home();talk([['Nový denní cíl: '+S.goal+' hvězdiček.','cs']])};
+  const r=app.querySelector('#rvB');if(r)r.onclick=()=>startGame('review')}
+/* --- opakování chyb (Leitnerovy krabičky: 1, 2, 4, 7 dní) --- */
+const dnum=()=>Math.floor(Date.now()/864e5);
+function rvMiss(w){if(!w)return;S.rv=S.rv||{};S.rv[w[0]]={b:0,due:dnum()}}
+function rvHit(w){if(!w||!S.rv||!S.rv[w[0]])return;const r=S.rv[w[0]];r.b++;if(r.b>=4)delete S.rv[w[0]];else r.due=dnum()+[1,1,2,4,7][r.b]}
+function rvDue(){const n=dnum();return Object.entries(S.rv||{}).filter(([k,r])=>r.due<=n).map(([k])=>k)}
+function findW(de){for(const t of T){const w=t.w.find(x=>x[0]===de);if(w)return {t,w}}return null}
+function gReview(){
+  const due=shuffle(rvDue()).slice(0,10).map(findW).filter(Boolean);
+  if(!due.length){app.innerHTML=`<div class="board"><div class="prize">🌈</div><p class="q">Nemáš žádné chyby k opakování!</p><p class="cz">Slova, ve kterých uděláš chybu, se sem vrátí za 1, 2, 4 a 7 dní, dokud je neumíš.</p><div class="row"><button class="big go" id="hr">🎮 Herna</button></div></div>`;app.querySelector('#hr').onclick=herna;talk([['Nemáš žádné chyby k opakování. Výborně!','cs']]);return}
+  let i=0,ok=0,alive=true;
+  function round(){if(!alive)return;
+    if(i>=due.length){GAME=null;logH({k:'game',g:'review',s:ok*10,n:S.name});confetti(30);
+      app.innerHTML=`<div class="board"><div class="prize">🔁</div><p class="q">Opakování hotové! Správně ${ok} z ${due.length}</p><p class="cz">Co umíš, vrátí se později na kontrolu. Co ještě ne, zkusíme zase zítra.</p><div class="row"><button class="big go" id="hr">🎮 Herna</button><button class="big" id="hm">🏠 Domů</button></div></div>`;
+      app.querySelector('#hr').onclick=herna;app.querySelector('#hm').onclick=home;talk([['Opakování je hotové. Správně '+ok+' z '+due.length+'.','cs']]);return}
+    const x=due[i],q=mkQ(x.t,x.w,KINDS[i%3]);
+    app.innerHTML=`<div class="board"><div class="score"><span>🔁 Opakuj chyby</span><span>${i+1} / ${due.length}</span><span>✔ ${ok}</span></div>${qHTML(q)}</div>`;
+    bindQ(app,q,good=>{if(good){ok++;addStar()}setTimeout(()=>{i++;round()},good?800:1600)})}
+  round();GAME={stop:()=>{alive=false}};
+}
+/* ---- 🎨 der, die, das ---- */
+function gArt(){
+  const words=poolW().filter(x=>/^(der|die|das) /.test(x.w[0]));let score=0,streak=0,ok=0,n=0,alive=true,lock=false,cw=null;
+  if(words.length<4){app.innerHTML='<div class="board"><p class="q">V tomhle rozsahu je málo podstatných jmen. Vyber v herně jinou třídu.</p></div>';return}
+  app.innerHTML=`<div class="board">${hud('60 s',0)}<div class="timer"><i id="tb" style="width:100%"></i></div><p class="cz" style="margin:6px 0 0">Ťukni na správný člen: der, die, nebo das?</p><div id="aq"></div>
+  <div class="artb"><button class="big a-der" data-a="der">der</button><button class="big a-die" data-a="die">die</button><button class="big a-das" data-a="das">das</button></div><p class="cz" id="st"></p></div>`;
+  const q=app.querySelector('#aq'),st=app.querySelector('#st');
+  function next(){lock=false;cw=rnd(words);const noun=cw.w[0].replace(/^(der|die|das) /,'');q.innerHTML=`<div class="pic" style="font-size:clamp(80px,18vw,130px)">${cw.w[2]}</div><div class="word">___ ${esc(noun)}</div><p class="cz" style="margin:0">${esc(cw.w[1])}</p>`;st.textContent=streak>=3?`🔥 ${streak} za sebou!`:''}
+  function ans(a){if(!alive||lock)return;lock=true;n++;const right=cw.w[0].split(' ')[0];
+    if(a===right){ok++;streak++;score+=10+(streak>=3?5:0);if(streak%4===0)addStar();rvHit(cw.w);q.classList.add('okf');say(cw.w[0])}
+    else{streak=0;rvMiss(cw.w);q.classList.add('badf');st.innerHTML=`Správně je <b>${wordHTML(cw.w[0])}</b>`;say(cw.w[0])}
+    app.querySelector('#sc').textContent=score;setTimeout(()=>{q.classList.remove('okf','badf');if(alive)next()},a===right?500:1500)}
+  app.querySelectorAll('.artb button').forEach(b=>b.onclick=()=>ans(b.dataset.a));
+  next();talk([['Der, die, nebo das? Modrá der, červená die, zelená das.','cs']]);
+  const cd=countdown(60,l=>{const e=app.querySelector('#tl');if(e)e.textContent=l+' s';const b=app.querySelector('#tb');if(b)b.style.width=(l/60*100)+'%'},()=>{alive=false;GAME=null;endScreen('art',score,`Správně ${ok} z ${n}`)});
+  GAME={stop:()=>{alive=false;cd.stop()}};
+}
+/* ---- 🔨 Plácačka ---- */
+function gWhack(){
+  const words=poolW();let score=0,ok=0,streak=0,alive=true,target=null,tm=null;const N=9;
+  app.innerHTML=`<div class="board">${hud('45 s',0)}<div class="timer"><i id="tb" style="width:100%"></i></div>
+  <p class="q" style="margin:8px 0">Plácni slovo pro: <span id="wt" style="font-size:1.6em;vertical-align:middle"></span> <button class="big say" id="sp" style="min-height:48px">🔊</button></p>
+  <div class="holes">${Array.from({length:N},(_,i)=>`<button class="hole" data-h="${i}"><span></span></button>`).join('')}</div></div>`;
+  const holes=[...app.querySelectorAll('.hole')];
+  function pickT(){target=rnd(words);app.querySelector('#wt').innerHTML=target.w[2];}
+  function pop(){if(!alive)return;
+    const free=holes.filter(h=>!h.dataset.w);if(free.length){const h=rnd(free);const showT=Math.random()<.35||!holes.some(x=>x.dataset.w===target.w[0]);
+      const w=showT?target.w:rnd(target.t.w.filter(x=>x!==target.w).concat(rnd(words).w?[rnd(words).w]:[]));
+      h.dataset.w=w[0];h.querySelector('span').textContent=w[0];h.classList.add('up');
+      const id=Math.random();h.dataset.id=id;setTimeout(()=>{if(h.dataset.id==id){h.classList.remove('up');delete h.dataset.w}},1900)}
+    tm=setTimeout(pop,800)}
+  holes.forEach(h=>h.onclick=()=>{if(!alive||!h.dataset.w)return;
+    if(h.dataset.w===target.w[0]){ok++;streak++;score+=5+(streak>=3?5:0);if(ok%3===0)addStar();h.classList.add('hit');say(target.w[0]);setTimeout(()=>h.classList.remove('hit'),300);h.classList.remove('up');delete h.dataset.w;app.querySelector('#sc').textContent=score;pickT()}
+    else{streak=0;h.classList.add('miss');setTimeout(()=>h.classList.remove('miss'),400)}});
+  app.querySelector('#sp').onclick=()=>say(target.w[0]);
+  pickT();pop();talk([['Plácačka! Plácni na slovo, které patří k obrázku.','cs']]);
+  const cd=countdown(45,l=>{const e=app.querySelector('#tl');if(e)e.textContent=l+' s';const b=app.querySelector('#tb');if(b)b.style.width=(l/45*100)+'%'},()=>{alive=false;clearTimeout(tm);GAME=null;endScreen('whack',score,`Plácnuto správně ${ok}×`)});
+  GAME={stop:()=>{alive=false;clearTimeout(tm);cd.stop()}};
+}
+/* ---- 🔗 Spojovačka ---- */
+function gMatch(){
+  const R=3,P=5;let r=0,score=0,miss=0,alive=true;const t0=Date.now();
+  function round(){if(!alive)return;
+    if(r>=R){GAME=null;const sec=Math.round((Date.now()-t0)/1000);score+=Math.max(0,150-sec*2);endScreen('match',score,`Čas ${sec} s · chyb ${miss}`);return}
+    const t=rnd(poolT());const ws=shuffle(t.w).slice(0,Math.min(P,t.w.length));const L=shuffle(ws),Rr=shuffle(ws);let sel=null,done=0;
+    app.innerHTML=`<div class="board"><div class="score"><span>🔗 Kolo ${r+1} / ${R}</span><span>${esc(t.cz)}</span><span>🏅 <span id="sc">${score}</span></span></div><p class="cz" style="margin:6px 0">Ťukni na obrázek a pak na jeho německé slovo.</p>
+    <div class="mt"><div>${L.map((w,i)=>`<button class="mL" data-i="${i}">${w[2]}</button>`).join('')}</div><div>${Rr.map((w,i)=>`<button class="mR" data-i="${i}">${esc(w[0])}</button>`).join('')}</div></div></div>`;
+    app.querySelectorAll('.mL').forEach(b=>b.onclick=()=>{if(b.disabled)return;app.querySelectorAll('.mL').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');sel=L[+b.dataset.i];say(sel[0])});
+    app.querySelectorAll('.mR').forEach(b=>b.onclick=()=>{if(b.disabled||!sel)return;const w=Rr[+b.dataset.i];
+      if(w===sel){score+=10;done++;rvHit(w);const lb=[...app.querySelectorAll('.mL')].find(x=>L[+x.dataset.i]===w);[lb,b].forEach(x=>{x.disabled=true;x.classList.add('ok');x.classList.remove('sel')});sel=null;app.querySelector('#sc').textContent=score;
+        if(done===ws.length){addStar();confetti(14);talk([[rnd(PRAISE),'de']]);r++;setTimeout(round,900)}}
+      else{miss++;rvMiss(sel);b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad')}});
+  }
+  round();talk([['Spojovačka. Ťukni na obrázek a pak na jeho německé slovo.','cs']]);GAME={stop:()=>{alive=false}};
+}
+/* ---- 🙈 Co zmizelo? ---- */
+function gGone(){
+  const N=8;let i=0,score=0,ok=0,alive=true,tm=null;
+  function round(){if(!alive)return;
+    if(i>=N){GAME=null;endScreen('gone',score,`Správně ${ok} z ${N}`);return}
+    const k=i<3?4:i<6?5:6;const t=rnd(poolT().filter(x=>x.w.length>=k+1))||rnd(poolT());const ws=shuffle(t.w).slice(0,Math.min(k,t.w.length));const gone=rnd(ws);
+    app.innerHTML=`<div class="board"><div class="score"><span>🙈 ${i+1} / ${N}</span><span>${esc(t.cz)}</span><span>🏅 ${score}</span></div><p class="q">Zapamatuj si obrázky!</p><div class="gn">${ws.map(w=>`<div class="gc"><span>${w[2]}</span><small>${esc(w[0])}</small></div>`).join('')}</div><div class="timer"><i id="tb" style="width:100%;transition:width ${3+k*.5}s linear"></i></div></div>`;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=app.querySelector('#tb');if(b)b.style.width='0%'}));
+    talk(ws.map(w=>[w[0],'de']));
+    tm=setTimeout(()=>{if(!alive)return;const rest=ws.filter(w=>w!==gone);const opts=shuffle([gone,...shuffle(t.w.filter(w=>w!==gone)).slice(0,3)]);let tries=0;
+      app.innerHTML=`<div class="board"><div class="score"><span>🙈 ${i+1} / ${N}</span><span>${esc(t.cz)}</span><span>🏅 ${score}</span></div><p class="q">Co zmizelo?</p><div class="gn">${shuffle(rest).map(w=>`<div class="gc"><span>${w[2]}</span></div>`).join('')}<div class="gc q2"><span>❓</span></div></div>
+      <div class="opts">${opts.map((o,j)=>`<button class="ow" data-j="${j}">${esc(o[0])}</button>`).join('')}</div></div>`;
+      talk([['Co zmizelo?','cs']]);
+      app.querySelectorAll('.ow').forEach(b=>b.onclick=()=>{const o=opts[+b.dataset.j];
+        if(o===gone){b.classList.add('ok');app.querySelectorAll('.ow').forEach(x=>x.disabled=true);if(!tries){ok++;score+=10+k*2;addStar();rvHit(gone)}else score+=4;app.querySelector('.q2 span').innerHTML=gone[2];talk([[gone[0],'de'],[rnd(CZP),'cs']]);i++;setTimeout(round,1500)}
+        else{tries++;rvMiss(gone);b.disabled=true;b.classList.add('bad');talk([['To tam bylo. Zkus jiné.','cs']])}})},(3+k*.5)*1000)}
+  round();talk([['Co zmizelo? Zapamatuj si obrázky.','cs']]);GAME={stop:()=>{alive=false;clearTimeout(tm)}};
+}
+
+function startGame(g){stopGame();({race:raceStart,balloon:gBalloon,spell:gSpell,tf:gTF,listen:gListen,memt:gMemT,gap:gGap,cross:gCross,daily:gDaily,art:gArt,whack:gWhack,match:gMatch,gone:gGone,review:gReview})[g]()}
 function hud(left,score,extra){return `<div class="score"><span>⏱ <span id="tl">${left}</span></span><span>${esc(S.name||'')}</span><span>🏅 <span id="sc">${score}</span></span></div>${extra||''}`}
 function countdown(sec,onTick,onEnd){let left=sec;const tm=setInterval(()=>{left--;onTick(left);if(left<=0){clearInterval(tm);onEnd()}},1000);return {stop:()=>clearInterval(tm),get left(){return left}}}
 
@@ -1028,9 +1176,9 @@ async function initOnline(){
 function acctBtn(){const b=document.getElementById('acctBtn');if(!b)return;b.innerHTML=`<span class="ic">${ON.user?'⚙️':'👤'}</span><span class="lbl"> ${ON.user?'Účet':'Přihlásit'}</span>`;b.setAttribute('aria-label',ON.user?'Účet a nastavení':'Přihlásit');whoShow()}
 const AVS=['👦','👧','🧒','👦🏼','👧🏼','👱‍♂️','👱‍♀️','🧑‍🦰','👩‍🦰','🧑‍🦱','👩‍🦱','👦🏽','👧🏽','👦🏿','👧🏿','🦊'];
 const curAv=()=>S.av||'🧒';
-function whoShow(){const a=document.getElementById('whoAv'),n=document.getElementById('whoNm');if(!a)return;a.textContent=curAv();n.textContent=ON.prof?ON.prof.nick:(S.name||'Hráč')}
-function avPick(id,sel){return `<div class="avg" id="${id}" role="radiogroup" aria-label="Vyber obrázek">${AVS.map(a=>`<button type="button" class="${a===sel?'on':''}" data-a="${a}" aria-label="obrázek ${a}">${a}</button>`).join('')}</div>`}
-function bindAvPick(id,cb){app.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{app.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));cb(b.dataset.a)})}
+function whoShow(){const a=document.getElementById('whoAv'),n=document.getElementById('whoNm');if(!a)return;a.textContent=curAv();n.textContent=ON.prof?ON.prof.nick:(S.name||'Hráč');const d=document.querySelector('#whoBtn .dd');if(d)d.textContent='úr. '+lvlOf(totPts())}
+function avPick(id,sel){const L=lvlOf(totPts());return `<div class="avg" id="${id}" role="radiogroup" aria-label="Vyber obrázek">${AVS.map(a=>`<button type="button" class="${a===sel?'on':''}" data-a="${a}" aria-label="obrázek ${a}">${a}</button>`).join('')}${AVX.map(([a,l])=>L>=l?`<button type="button" class="${a===sel?'on':''}" data-a="${a}" aria-label="obrázek ${a}">${a}</button>`:`<button type="button" class="lk" disabled aria-label="zamčeno do úrovně ${l}"><span>${a}</span><small>🔒 úr. ${l}</small></button>`).join('')}</div>`}
+function bindAvPick(id,cb){app.querySelectorAll('#'+id+' button:not([disabled])').forEach(b=>b.onclick=()=>{app.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));cb(b.dataset.a)})}
 function setAv(a){S.av=a;if(ON.prof){const pl=ON.players.find(x=>x.id===ON.prof.id);if(pl)pl.av=a}save();whoShow()}
 function whoPanel(){
   stopGame();cur=null;
@@ -1049,7 +1197,7 @@ function whoPanel(){
 }
 function boards(){
   stopGame();cur=null;
-  const gs=GAMES.filter(g=>g.id!=='daily');const md=['🥇','🥈','🥉'];
+  const gs=GAMES.filter(g=>!NOLB.has(g.id));const md=['🥇','🥈','🥉'];
   app.innerHTML=`<h2 class="t">🏆 Žebříčky</h2><p class="cz" style="margin:6px 0 14px">Nejlepší výsledky v každé hře. Vyber třídu a rozsah slovíček.</p>
   <div class="sec" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span style="font-size:44px">${curAv()}</span><div><b style="font-size:24px">🏅 ${totPts()} bodů celkem</b><br><span class="cz">⭐ ${S.stars} hvězd za učení × 10 = ${S.stars*10} · 🎮 body ze her a soutěží ${S.gp||0}</span></div></div>
   <div class="feat" style="margin-bottom:16px"><button class="fb" id="bCls"><span class="em">🏫</span><b>${ON.prof?(isAll(ON.prof.class_code)?'Společný žebříček':'Žebříček třídy'):'Žebříček třídy'}</b><small>${ON.prof?'Body celkem, tento týden i po hrách':'Po přihlášení rodiče soutěž se spolužáky'}</small></button></div>
@@ -1078,7 +1226,7 @@ function mergeS(a,b){a=a||{};const r=Object.assign(freshS(),a,b);
   r.days=Object.assign({},a.days);for(const k in (b.days||{}))r.days[k]=Math.max(r.days[k]||0,b.days[k]);
   const seen=new Set();r.hist=[...(a.hist||[]),...(b.hist||[])].filter(h=>{const k=h.at+'|'+h.k;if(seen.has(k))return false;seen.add(k);return true}).sort((x,y)=>x.at-y.at).slice(-400);
   const s2=new Set();r.lb=[...(a.lb||[]),...(b.lb||[])].filter(e=>{const k=e.at+'|'+(e.g||'race')+'|'+e.s;if(s2.has(k))return false;s2.add(k);return true});
-  r.bdg=[...new Set([...(a.bdg||[]),...(b.bdg||[])])];if(a.gp!=null||b.gp!=null)r.gp=Math.max(a.gp||0,b.gp||0);return r}
+  r.bdg=[...new Set([...(a.bdg||[]),...(b.bdg||[])])];r.rv=Object.assign({},a.rv,b.rv);r.gdone=Object.assign({},a.gdone,b.gdone);r.lvl=Math.max(a.lvl||0,b.lvl||0)||undefined;if(a.gp!=null||b.gp!=null)r.gp=Math.max(a.gp||0,b.gp||0);return r}
 const PKEY='fritz_player';
 async function afterLogin(isNew,pick){
   const uid=ON.user.id;
@@ -1227,7 +1375,7 @@ async function classBoard(){
   app.innerHTML=`<h2 class="t">🏫 ${isAll(ON.prof.class_code)?'Společný žebříček':'Žebříček třídy '+esc(ON.prof.class_code)}</h2><div class="board"><p class="q">Načítám…</p></div>`;
   await syncNow();
   let rows=[];try{const {data,error}=await ON.sb.rpc('class_board',{p_player:ON.prof.id});if(error)throw error;rows=data||[]}catch(e){app.querySelector('.board').innerHTML=`<p>${esc(czErr(e))}</p>`;return}
-  const tabs=[['pts','🏅 Body celkem'],['week','⭐ Tento týden'],['stars','🌟 Hvězdy'],...GAMES.filter(g=>g.id!=='daily').map(g=>[g.id,g.em+' '+g.name])];
+  const tabs=[['pts','🏅 Body celkem'],['week','⭐ Tento týden'],['stars','🌟 Hvězdy'],...GAMES.filter(g=>!NOLB.has(g.id)).map(g=>[g.id,g.em+' '+g.name])];
   const val=r=>CB_TAB==='pts'?((r.best||{})._pts||(r.stars||0)*10):CB_TAB==='week'?r.week_stars:CB_TAB==='stars'?r.stars:((r.best||{})[CB_TAB+'|'+scope()]||0);
   const list=rows.map(r=>({...r,v:+val(r)||0})).sort((a,b)=>b.v-a.v);
   const md=['🥇','🥈','🥉'];const me=list.findIndex(r=>r.is_me);

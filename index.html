@@ -301,6 +301,7 @@ function soundTest(){
   app.innerHTML=`<h2 class="t">🔊 Test zvuku</h2>${card('de')}${card('cs')}
   <div class="sec"><h3>Když je ticho</h3><ul class="cz" style="margin:0;padding-left:20px">${IOS?`<li>Vypněte tichý režim a zesilte hlasitost.</li><li>Nastavení → Zpřístupnění → Mluvený obsah → Hlasy: stáhněte Němčinu a Češtinu.</li><li>Když vybraný hlas mlčí, zvolte výše jiný.</li>`:`<li>Zesilte hlasitost médií.</li><li>Android: Nastavení → Převod textu na řeč → nainstalujte němčinu a češtinu.</li><li>Když vybraný hlas mlčí, zvolte výše jiný.</li>`}</ul>
   <p class="cz" style="font-size:14px">${SY?'Čtení podporováno':'Tento prohlížeč neumí číst nahlas'} · všech hlasů: ${voices.length}${SERR?' · poslední chyba: '+esc(SERR):''}</p></div>
+  <div class="sec"><h3>🎤 Test mikrofonu</h3><p class="cz" style="margin:0 0 8px">Ťukněte a řekněte německy třeba „Hallo“.</p><button class="big go" id="tmic">🎤 Zkusit mikrofon</button><p class="cz" id="stmic" role="status" style="min-height:1.4em"></p><p class="cz" id="dgmic" style="font-size:13px;opacity:.75;word-break:break-word"></p></div>
   <div class="row" style="justify-content:flex-start"><button class="big" id="tbk">🏠 Domů</button></div>`;
   ['de','cs'].forEach(l=>{const st=app.querySelector('#st'+l);
     app.querySelector('#t'+l).onclick=()=>{if(!SY){st.textContent='❌ Prohlížeč neumí číst nahlas.';return}
@@ -309,6 +310,11 @@ function soundTest(){
       KEEP.push(u);st.textContent='⏳ Zkouším…';try{SY.speak(u)}catch(e){st.textContent='❌ '+e.message}
       setTimeout(()=>{if(!ok)st.textContent='🔇 Nic nezaznělo. Zkontrolujte tichý režim a hlasitost, nebo vyberte jiný hlas.'},3000)};
     app.querySelector('#vs'+l).onchange=e=>{try{e.target.value?localStorage.setItem('fritz_v'+l,e.target.value):localStorage.removeItem('fritz_v'+l)}catch(x){}soundTest()}});
+  const sm=app.querySelector('#stmic'),dg=app.querySelector('#dgmic');
+  const diag=()=>{dg.textContent='Diagnostika: '+[IOS?'iOS':'jiné',STANDALONE?'z plochy':'prohlížeč','rozpoznávání '+(window.SpeechRecognition?'SR':window.webkitSpeechRecognition?'webkitSR':'chybí'),DICT?'Claude diktování':'',MICD.path?'cesta '+MICD.path:'',MICD.err?'chyba '+MICD.err:'',(MICD.ev||[]).join('>')].filter(Boolean).join(' · ')};diag();
+  app.querySelector('#tmic').onclick=()=>{try{SY.cancel()}catch(e){}sm.textContent='👂 Poslouchám…';
+    if(!canMic()){MICD={path:'none',ev:[],err:IOS&&STANDALONE?'pwa':'none'};sm.textContent='❌ '+micMsg(MICD.err);diag();return}
+    listen({part:t=>{sm.textContent='Slyším: „'+t+'“';diag()},fin:a=>{sm.textContent='✅ Slyšel jsem: „'+(a[0]||'')+'“';diag()},err:c=>{sm.textContent='❌ '+micMsg(c);diag()}})};
   app.querySelector('#tbk').onclick=home;
 }
 
@@ -524,16 +530,31 @@ try{if(window.claude&&claude.use)claude.use('dictation').then(d=>{if(!d)return;D
   d.onFinal(({text})=>{dictCb&&dictCb.fin(text)});d.onPartial&&d.onPartial(({text})=>{dictCb&&dictCb.part(text)});
   d.onState&&d.onState(({state})=>{if(state==='idle'&&dictCb)dictCb.idle()})}).catch(()=>{})}catch(e){}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function listen(cb){ // cb:{part(t),fin([alts]),err(code),end()}
-  if(DICT){let got=false,buf='';
-    dictCb={part:t=>cb.part(t),fin:t=>{buf+=' '+t;got=true;cb.part(buf.trim());DICT.stop().catch(()=>{})},idle:()=>{const c=dictCb;dictCb=null;if(c)got?cb.fin([buf.trim()]):cb.err('nothing')}};
-    DICT.start().catch(e=>{dictCb=null;cb.err(e&&e.message&&e.message.includes('not_granted')?'blocked':'blocked')});
-    setTimeout(()=>{if(dictCb)DICT.stop().catch(()=>{})},6000);return}
-  if(!SR){cb.err('none');return}
-  try{const r=new SR();r.lang='de-DE';r.interimResults=true;r.maxAlternatives=5;let fin=false;
-    r.onresult=e=>{const res=e.results[e.results.length-1];const alts=[...res].map(a=>a.transcript);cb.part(alts[0]);if(res.isFinal){fin=true;cb.fin(alts)}};
-    r.onerror=e=>{fin=true;cb.err(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'?'blocked':e.error==='no-speech'?'nothing':'other')};
-    r.onend=()=>{if(!fin)cb.err('nothing')};r.start();setTimeout(()=>{try{r.stop()}catch(e){}},6000)}catch(e){cb.err('blocked')}
+let DICTBAD=false,MICD={};
+const STANDALONE=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+function listen(cb){ // cb:{part(t),fin([alts]),err(code)}
+  let done=false,wd=0;const D=MICD={path:'',ev:[],err:''};const ev=x=>{D.ev.push(x);if(D.ev.length>12)D.ev.shift()};
+  const fin=a=>{if(done)return;done=true;clearTimeout(wd);ev('fin');cb.fin(a)};
+  const err=c=>{if(done)return;done=true;clearTimeout(wd);D.err=c;ev('err:'+c);cb.err(c)};
+  if(DICT&&!(DICTBAD&&SR)){D.path='claude';let got=false,buf='';
+    dictCb={part:t=>{ev('part');cb.part(t)},fin:t=>{buf+=' '+t;got=true;cb.part(buf.trim());DICT.stop().catch(()=>{})},idle:()=>{const c=dictCb;dictCb=null;if(c)got?fin([buf.trim()]):err('nothing')}};
+    DICT.start().then(()=>ev('start')).catch(e=>{dictCb=null;ev('rej:'+((e&&e.message)||e));if(SR){DICTBAD=true;err('retry')}else err('blocked')});
+    setTimeout(()=>{if(dictCb)DICT.stop().catch(()=>{})},6000);
+    wd=setTimeout(()=>{if(done)return;dictCb=null;if(got)fin([buf.trim()]);else{if(SR)DICTBAD=true;err(SR?'retry':'nothing')}},9000);return}
+  if(!SR){D.path='none';err(IOS&&STANDALONE?'pwa':'none');return}
+  D.path=window.SpeechRecognition?'SR':'webkitSR';
+  let r,last=null,stopT=0;
+  try{r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;r.maxAlternatives=IOS?1:5;
+    r.onstart=()=>ev('start');r.onaudiostart=()=>ev('audio');r.onspeechstart=()=>ev('speech');
+    r.onresult=e=>{const res=e.results[e.results.length-1];const alts=[...res].map(a=>a.transcript).filter(Boolean);if(!alts.length)return;last=alts;ev(res.isFinal?'final':'part');cb.part(alts[0]);
+      if(res.isFinal){fin(alts);try{r.stop()}catch(x){}}};
+    r.onerror=e=>{ev('e:'+e.error);if(last&&(e.error==='no-speech'||e.error==='aborted'))return fin(last);
+      err({'not-allowed':'blocked','service-not-allowed':IOS&&STANDALONE?'pwa':'dictoff','audio-capture':'nomic','no-speech':'nothing','aborted':'nothing','network':'net','language-not-supported':'lang'}[e.error]||'other')};
+    r.onend=()=>{ev('end');if(last)fin(last);else err('nothing')};   // iOS Safari často nepošle isFinal, jen onend
+    r.start();ev('called');
+    stopT=setTimeout(()=>{ev('stop');try{r.stop()}catch(e){}},IOS?7000:6000);
+    wd=setTimeout(()=>{if(done)return;ev('watchdog');try{r.abort()}catch(e){}if(last)fin(last);else err(D.ev.includes('start')?'nothing':'nostart')},IOS?9000:8000);   // iPhone občas nepošle ani onend
+  }catch(e){ev('throw:'+(e&&e.message));err(IOS&&STANDALONE?'pwa':'blocked')}
 }
 const NUMW=['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn','zwanzig'];const TENW={30:'dreißig',40:'vierzig',50:'fünfzig',60:'sechzig',70:'siebzig',80:'achtzig',90:'neunzig',100:'hundert'};
 const numW=n=>{n=+n;if(n<=20)return NUMW[n];if(TENW[n])return TENW[n];if(n<100){const t=Math.floor(n/10)*10,o=n%10;return (o===1?'ein':NUMW[o])+'und'+(t===20?'zwanzig':TENW[t])}return String(n)};
@@ -546,20 +567,26 @@ function matches(target,alts){
     const ws=n.split(' ');for(let i=0;i+tw<=ws.length;i++)if(sim(ws.slice(i,i+tw).join(' '),tg)>=.7)return true;return false});
 }
 const canMic=()=>!!(DICT||SR);
+function micMsg(c){return {
+  blocked:IOS?'Mikrofon není povolený. iPhone: Nastavení → Safari → Mikrofon → Povolit (nebo „Aa“ v adresním řádku → Nastavení webu). V náhledu v aplikaci Claude mikrofon nejde, otevřete odkaz v Safari.':'Mikrofon není povolený. Povolte ho v prohlížeči (ikona zámku u adresy).',
+  dictoff:IOS?'Na iPhonu je vypnuté diktování. Zapněte: Nastavení → Obecné → Klávesnice → Povolit diktování (a případně Siri).':'Rozpoznávání řeči je v zařízení vypnuté.',
+  nomic:'Mikrofon nejde zapnout. Nepoužívá ho jiná aplikace?',net:'Rozpoznávání řeči potřebuje internet.',
+  none:'V tomto prohlížeči diktování nejde. Použijte Safari, Chrome nebo Edge.',pwa:'Z ikony na ploše iPhonu diktování nefunguje. Otevřete aplikaci přímo v Safari.',retry:'Ťukni na mikrofon ještě jednou.',lang:'Zařízení neumí rozpoznávat němčinu. Přidejte němčinu v Nastavení → Obecné → Klávesnice.',nostart:IOS?'Mikrofon se nespustil. Zkontrolujte Nastavení → Safari → Mikrofon a Nastavení → Obecné → Klávesnice → Povolit diktování, pak stránku obnovte. V aplikaci Claude mikrofon nejde, otevřete odkaz v Safari.':'Mikrofon se nespustil. Zkuste stránku obnovit.',nothing:'Nic jsem neslyšel. Zkus to znovu a mluv hlasitěji.',other:'Mikrofon teď nejde. Zkus to znovu.'}[c]||'Mikrofon teď nejde.'}
 function saidPick(opts,alts,prefer){ // which option did the child say? exact word first (works for der/die/das), then fuzzy
   const lw=alts.map(a=>' '+String(a).toLowerCase().replace(/[^a-zäöüß0-9 ]/g,' ').replace(/\s+/g,' ')+' ');
   const nw=alts.map(a=>' '+norm(a)+' ');const ex=opts.filter(o=>lw.some(a=>a.includes(' '+o.toLowerCase()+' '))||(norm(o)&&nw.some(a=>a.includes(' '+norm(o)+' '))));
   const fz=ex.length?ex:opts.filter(o=>matches(o,alts));
   return fz.includes(prefer)?prefer:fz[0];}
 function micBtn(btn,hint,onAlts){ // shared mic button behaviour for crossword + sentences
-  if(!canMic()){btn.hidden=true;return}
+  if(!canMic()){if(!IOS){btn.hidden=true;return}btn.onclick=()=>{hint.textContent=micMsg(STANDALONE?'pwa':'none')+' Zatím piš písmenka nebo ťukni na slovo.'};return}
   let busy=false;const lbl=btn.innerHTML;
   btn.onclick=()=>{if(busy)return;busy=true;btn.innerHTML='👂 Poslouchám…';btn.classList.add('on');hint.textContent='Řekni slovo německy.';
     const stop=()=>{busy=false;btn.innerHTML=lbl;btn.classList.remove('on')};
-    speechSynthesis.cancel();setTimeout(()=>listen({part:t=>{hint.textContent='Slyším: „'+t+'“'},
+    try{speechSynthesis.cancel()}catch(e){}
+    listen({part:t=>{hint.textContent='Slyším: „'+t+'“'},   // start přímo v ťuknutí (iPhone to vyžaduje)
       fin:alts=>{stop();onAlts(alts)},
-      err:c=>{stop();hint.textContent=c==='blocked'?'Mikrofon není povolený. Piš písmenka.':c==='none'?'Tady mikrofon nefunguje. Piš písmenka.':'Nic jsem neslyšel. Zkus to znovu.';
-        talk([[c==='nothing'?'Nic jsem neslyšel. Zkus to znovu.':'Mikrofon teď nejde. Napiš to písmenky.','cs']])}}),150)};}
+      err:c=>{stop();hint.textContent=micMsg(c)+(c==='nothing'?'':' Zatím piš písmenka nebo ťukni na slovo.');
+        talk([[c==='nothing'?'Nic jsem neslyšel. Zkus to znovu.':'Mikrofon teď nejde. Napiš to písmenky.','cs']])}})};}
 let SP=null;
 function speak(){
   if(!cur||!document.getElementById('stage'))return;
@@ -573,7 +600,8 @@ function speak(){
   st.innerHTML=`<div class="board"><p class="q">Řekni to německy!</p><div class="pic">${w[2]}</div><div class="cz" style="font-size:26px">${esc(w[1])}</div>
   <div class="row" style="align-items:center"><button class="big say" id="hint">🔊 Nápověda</button><button class="mic" id="mic" aria-label="Mluvit">🎤</button><button class="big" id="skip">Přeskočit ▶</button></div>
   <div class="heard" id="hd">${can?'Klikni na 🎤 a řekni slovo nahlas.':''}</div><div id="res"></div>
-  <div class="warn" id="fb" ${can?'hidden':''}>Mikrofon tady nejde. Funguje v prohlížeči <b>Chrome</b> nebo <b>Edge</b> (počítač i Android), když otevřete soubor z Google Drive. Zatím může hodnotit rodič: <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="big go" id="yes">👍 Řekl to dobře</button><button class="big" id="no">🔁 Ještě ne</button></div></div>
+  <div class="warn" id="fb" ${can?'hidden':''}>Mikrofon tady nejde. Funguje v <b>Safari</b> (iPhone, Mac), <b>Chrome</b> a <b>Edge</b>, když aplikaci otevřete přes odkaz nebo soubor. Zatím můžeš slovo napsat níže, nebo hodnotí rodič: <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="big go" id="yes">👍 Řekl to dobře</button><button class="big" id="no">🔁 Ještě ne</button></div></div>
+  <form class="row" id="tyf" style="justify-content:center;margin-top:10px"><input class="nm" id="tyi" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="⌨️ nebo to napiš německy" style="max-width:320px"><button class="big" type="submit">✔ Zkontrolovat</button></form>
   <div class="dots">${SP.i+1} / ${SP.list.length} · správně ${SP.ok}</div></div>`;
   const hd=st.querySelector('#hd'),res=st.querySelector('#res'),mic=st.querySelector('#mic'),fb=st.querySelector('#fb');
   talk([['Řekni německy: '+w[1].replace(/\(.*?\)/g,'')+'. '+(can?'Klikni na červený mikrofon a mluv.':'Řekni to nahlas a rodič to ohodnotí.'),'cs']]);
@@ -584,6 +612,9 @@ function speak(){
   st.querySelector('#yes').onclick=()=>{confetti(12);talk([[rnd(PRAISE),'de']]);next(true)};
   st.querySelector('#no').onclick=()=>{say(w[0])};
   if(!can){mic.disabled=true;mic.style.opacity=.4}
+  st.querySelector('#tyf').onsubmit=ev=>{ev.preventDefault();const v=st.querySelector('#tyi').value.trim();if(!v)return;hd.textContent='Napsal jsi: „'+v+'“';
+    if(matches(w[0],[v])){res.innerHTML='<p class="q">✅ '+esc(rnd(CZP))+'</p>';confetti(16);say(w[0]);next(true)}
+    else{SP.tries++;res.innerHTML='<p class="q">❌ Ještě jednou! Poslechni si nápovědu.</p>';talk([['Zkus to ještě jednou.','cs'],[w[0],'de']]);if(SP.tries>=3)showAns()}};
   mic.onclick=()=>{if(mic.classList.contains('on'))return;try{speechSynthesis.cancel()}catch(e){}
     mic.classList.add('on');hd.textContent='Poslouchám… 👂';res.innerHTML='';
     listen({part:t=>{hd.textContent='Slyším: „'+t+'“'},
@@ -591,7 +622,7 @@ function speak(){
         if(matches(w[0],alts)){res.innerHTML='<p class="q">✅ '+esc(rnd(CZP))+'</p>';confetti(16);talk([[rnd(PRAISE),'de']]);next(true)}
         else{SP.tries++;res.innerHTML='<p class="q">❌ Ještě jednou! Poslechni si nápovědu.</p>';talk([['Zkus to ještě jednou.','cs'],[w[0],'de']]);
           if(SP.tries>=3){showAns();res.insertAdjacentHTML('beforeend','<div class="row"><button class="big go" id="nx">Další slovo ▶</button></div>');res.querySelector('#nx').onclick=()=>next(false)}}},
-      err:c=>{mic.classList.remove('on');if(c==='nothing'){hd.textContent='Nic jsem neslyšel. Zkus to hlasitěji. 🙂'}else{hd.textContent='';fb.hidden=false;if(c==='blocked')fb.firstChild.textContent='Mikrofon není povolený nebo tady nefunguje. Povolte ho v prohlížeči, případně otevřete soubor z Google Drive v Chrome nebo Edge. Zatím může hodnotit rodič: '}}});
+      err:c=>{mic.classList.remove('on');if(c==='nothing'){hd.textContent='Nic jsem neslyšel. Zkus to hlasitěji. 🙂'}else{hd.textContent='';fb.hidden=false;fb.firstChild.textContent=micMsg(c)+' Zatím můžeš slovo napsat, nebo hodnotí rodič: '}}});
   };
 }
 
